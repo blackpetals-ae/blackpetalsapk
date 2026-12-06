@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,14 +9,17 @@ import {
   Platform,
   StatusBar,
   Image,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCart } from '../lib/cart';
-import { ADD_ONS } from '../lib/addons';
+import { getAddOns, type AddOnDef } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
+import { createShopifyCart } from '../lib/account';
+import { useAuth } from '../lib/auth';
 
 const { width, height } = Dimensions.get('window');
 
@@ -30,11 +33,11 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#f91a91',
-  background: '#FFF5F7',
+  primary: '#d60407',
+  background: '#fafafa',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
-  textSecondary: '#9e4776',
+  textSecondary: '#6b6b6b',
   textMuted: '#6b7280',
   border: 'rgba(0, 0, 0, 0.05)',
   savingsGreen: '#2D6A4F',
@@ -64,6 +67,7 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const {
     items: cartItems,
+    addItem,
     removeItem,
     updateQuantity,
     lineUnitPrice,
@@ -72,9 +76,76 @@ export default function CartScreen() {
     itemCount,
     currency,
   } = useCart();
-  const [couponApplied, setCouponApplied] = useState(true);
-  const couponCode = 'FLOWER20';
-  const discountPercent = 20;
+  const [balloons, setBalloons] = useState<AddOnDef[]>([]);
+  useEffect(() => {
+    let mounted = true;
+    getAddOns()
+      .then(list => mounted && setBalloons(list))
+      .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const { token } = useAuth();
+  const { discountCode, setDiscountCode, items: allItems } = useCart();
+  const [couponInput, setCouponInput] = useState('');
+  const [couponError, setCouponError] = useState('');
+  const [couponBusy, setCouponBusy] = useState(false);
+  // Discount amount comes from Shopify itself (it knows the real code rules).
+  const [discount, setDiscount] = useState(0);
+
+  // Re-ask Shopify whenever the cart or code changes.
+  useEffect(() => {
+    if (!discountCode || allItems.length === 0) {
+      setDiscount(0);
+      return;
+    }
+    let mounted = true;
+    createShopifyCart({ items: allItems, discountCodes: [discountCode] })
+      .then(c => {
+        if (!mounted) return;
+        const applicable = c.codes.some(x => x.applicable);
+        if (!applicable) {
+          setDiscountCode('');
+          setCouponError('That code is not valid for this cart.');
+          return;
+        }
+        setDiscount(Math.max(0, subtotal - c.total));
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discountCode, allItems]);
+
+  const applyCoupon = async () => {
+    const code = couponInput.trim();
+    if (!code) return;
+    setCouponBusy(true);
+    setCouponError('');
+    try {
+      const c = await createShopifyCart({ items: allItems, discountCodes: [code] });
+      if (c.codes.some(x => x.applicable)) {
+        setDiscountCode(code);
+        setCouponInput('');
+      } else {
+        setCouponError('That code is not valid for this cart.');
+      }
+    } catch (e: any) {
+      setCouponError(e.message ?? 'Could not check the code.');
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const handleCheckout = () => {
+    if (!token) {
+      router.push({ pathname: '/signin', params: { next: '/checkout' } });
+    } else {
+      router.push('/checkout');
+    }
+  };
 
   const handleGoBack = () => {
     router.back();
@@ -83,11 +154,11 @@ export default function CartScreen() {
 
 
   const removeCoupon = () => {
-    setCouponApplied(false);
+    setDiscountCode('');
+    setDiscount(0);
   };
 
   // Totals derive from the shared cart; subtotal/itemCount come from context.
-  const discount = couponApplied ? subtotal * (discountPercent / 100) : 0;
   const deliveryFee = 0; // Free delivery
   const total = subtotal - discount + deliveryFee;
 
@@ -140,8 +211,11 @@ export default function CartScreen() {
                       </TouchableOpacity>
                     </View>
                     <Text style={styles.itemVariant}>
-                      {[item.size, ...item.addOns.map((a) => a.name)].join(' · ')}
+                      {[item.size, ...item.addOns.map((a) => a.name)].filter(Boolean).join(' · ')}
                     </Text>
+                    {!!item.message && (
+                      <Text style={styles.itemVariant}>Message: “{item.message}”</Text>
+                    )}
                     <View style={styles.itemFooter}>
                       <View style={styles.quantityControl}>
                         <TouchableOpacity
@@ -166,7 +240,7 @@ export default function CartScreen() {
             )}
           </View>
 
-          {/* Complete Your Bouquet - Add-ons */}
+          {/* Add Balloons - Add-ons */}
           {cartItems.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Complete Your Bouquet</Text>
@@ -175,19 +249,32 @@ export default function CartScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.addOnsContainer}
               >
-                {ADD_ONS.map(addon => (
+                {balloons.map(addon => (
                   <View key={addon.id} style={styles.addOnCard}>
-                    <View style={styles.addOnIconContainer}>
-                      <MaterialIcons
-                        name={addon.icon as any}
-                        size={moderateScale(36)}
-                        color="rgba(249, 26, 145, 0.4)"
-                      />
-                    </View>
-                    <Text style={styles.addOnName}>{addon.name}</Text>
+                    <Image
+                      source={{ uri: addon.image }}
+                      style={{ width: '100%', height: moderateScale(80), borderRadius: moderateScale(8) }}
+                      resizeMode="cover"
+                    />
+                    <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
                     <View style={styles.addOnFooter}>
-                      <Text style={styles.addOnPrice}>{formatPrice(addon.price, currency)}</Text>
-                      <TouchableOpacity style={styles.addOnButton}>
+                      <Text style={styles.addOnPrice}>{formatPrice(addon.price, addon.currency)}</Text>
+                      <TouchableOpacity
+                        style={styles.addOnButton}
+                        onPress={() =>
+                          addItem({
+                            productId: addon.id,
+                            variantId: addon.variantId,
+                            name: addon.name,
+                            image: addon.image,
+                            price: addon.price,
+                            currency: addon.currency,
+                            size: '',
+                            addOns: [],
+                            quantity: 1,
+                          })
+                        }
+                      >
                         <MaterialIcons name="add" size={moderateScale(16)} color="#FFFFFF" />
                       </TouchableOpacity>
                     </View>
@@ -200,13 +287,14 @@ export default function CartScreen() {
           {/* Coupon Section */}
           {cartItems.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.couponLabel}>Have a coupon?</Text>
-              {couponApplied ? (
+              <Text style={styles.couponLabel}>Discount code</Text>
+              {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{couponError}</Text>}
+              {discountCode ? (
                 <View style={styles.couponCard}>
                   <View style={styles.couponLeft}>
                     <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.primary} />
                     <View>
-                      <Text style={styles.couponCode}>{couponCode}</Text>
+                      <Text style={styles.couponCode}>{discountCode}</Text>
                       <Text style={styles.couponSuccess}>Applied successfully!</Text>
                     </View>
                   </View>
@@ -217,9 +305,17 @@ export default function CartScreen() {
               ) : (
                 <View style={styles.couponInputCard}>
                   <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.textMuted} />
-                  <Text style={styles.couponPlaceholder}>Enter coupon code</Text>
-                  <TouchableOpacity style={styles.applyButton}>
-                    <Text style={styles.applyButtonText}>Apply</Text>
+                  <TextInput
+                    style={[styles.couponPlaceholder, { color: colors.text, padding: 0 }]}
+                    placeholder="Enter discount code"
+                    placeholderTextColor={colors.textMuted}
+                    value={couponInput}
+                    onChangeText={setCouponInput}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity style={styles.applyButton} onPress={applyCoupon} disabled={couponBusy}>
+                    <Text style={styles.applyButtonText}>{couponBusy ? '…' : 'Apply'}</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -233,9 +329,9 @@ export default function CartScreen() {
                 <Text style={styles.priceLabel}>Subtotal</Text>
                 <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
               </View>
-              {couponApplied && (
+              {discountCode && discount > 0 && (
                 <View style={styles.priceRow}>
-                  <Text style={styles.priceLabel}>Discount ({discountPercent}%)</Text>
+                  <Text style={styles.priceLabel}>Discount ({discountCode})</Text>
                   <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
                 </View>
               )}
@@ -262,9 +358,9 @@ export default function CartScreen() {
               <Text style={styles.totalPayLabel}>TOTAL PAY</Text>
               <Text style={styles.totalPayValue}>{formatPrice(total, currency)}</Text>
             </View>
-            <TouchableOpacity style={styles.checkoutButton} activeOpacity={0.9} onPress={() => router.push('/orderreceipt')}>
+            <TouchableOpacity style={styles.checkoutButton} activeOpacity={0.9} onPress={handleCheckout}>
               <LinearGradient
-                colors={['#f91a91', '#ff5eb3']}
+                colors={['#d60407', '#ef4a4c']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.checkoutGradient}
@@ -422,7 +518,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(12),
     paddingVertical: verticalScale(6),
     borderWidth: 1,
-    borderColor: 'rgba(249, 26, 145, 0.1)',
+    borderColor: 'rgba(214, 4, 7, 0.1)',
     gap: scale(12),
   },
   qtyButton: {
@@ -518,7 +614,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: 'rgba(249, 26, 145, 0.3)',
+    borderColor: 'rgba(214, 4, 7, 0.3)',
   },
   couponLeft: {
     flexDirection: 'row',

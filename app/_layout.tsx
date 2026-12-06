@@ -2,9 +2,12 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import * as Updates from 'expo-updates';
+import { useEffect } from 'react';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { CartProvider } from '@/lib/cart';
+import { AuthProvider } from '@/lib/auth';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -13,7 +16,22 @@ export const unstable_settings = {
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
+  // Apply over-the-air updates right away instead of on the next launch.
+  useEffect(() => {
+    if (__DEV__ || !Updates.isEnabled) return;
+    (async () => {
+      try {
+        const r = await Updates.checkForUpdateAsync();
+        if (r.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          await Updates.reloadAsync();
+        }
+      } catch {}
+    })();
+  }, []);
+
   return (
+    <AuthProvider>
     <CartProvider>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
@@ -23,10 +41,12 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="category" options={{ headerShown: false }} />
         <Stack.Screen name="shopoccasion" options={{ headerShown: false }} />
+        <Stack.Screen name="collections" options={{ headerShown: false }} />
         <Stack.Screen name="productdetails" options={{ headerShown: false }} />
         <Stack.Screen name="myorders" options={{ headerShown: false }} />
         <Stack.Screen name="trackorder" options={{ headerShown: false }} />
         <Stack.Screen name="orderreceipt" options={{ headerShown: false }} />
+        <Stack.Screen name="checkout" options={{ headerShown: false }} />
         <Stack.Screen name="cart" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
@@ -34,5 +54,6 @@ export default function RootLayout() {
       <StatusBar style="auto" />
     </ThemeProvider>
     </CartProvider>
+    </AuthProvider>
   );
 }

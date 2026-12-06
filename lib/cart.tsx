@@ -8,6 +8,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 
 export type CartAddOn = {
   id: string;
+  variantId: string;
   name: string;
   price: number;
 };
@@ -16,12 +17,15 @@ export type CartItem = {
   /** Unique per (product, size, add-on) combination. */
   lineId: string;
   productId: string;
+  variantId: string;
   name: string;
   image: string;
   /** Unit price of the product itself, as returned by Shopify. */
   price: number;
   currency: string;
   size: string;
+  /** Personal message for the recipient (optional). */
+  message?: string;
   addOns: CartAddOn[];
   quantity: number;
 };
@@ -32,6 +36,9 @@ type CartContextValue = {
   removeItem: (lineId: string) => void;
   updateQuantity: (lineId: string, delta: number) => void;
   clear: () => void;
+  /** Shopify discount code the customer entered (validated by Shopify at checkout). */
+  discountCode: string;
+  setDiscountCode: (code: string) => void;
   /** Per-unit price including selected add-ons. */
   lineUnitPrice: (item: CartItem) => number;
   /** lineUnitPrice * quantity. */
@@ -44,16 +51,17 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-function makeLineId(productId: string, size: string, addOns: CartAddOn[]): string {
+function makeLineId(productId: string, size: string, addOns: CartAddOn[], message = ''): string {
   const addOnKey = addOns.map((a) => a.id).sort().join('-');
-  return `${productId}::${size}::${addOnKey}`;
+  return `${productId}::${size}::${addOnKey}::${message.trim()}`;
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [discountCode, setDiscountCode] = useState('');
 
   const addItem = useCallback((item: Omit<CartItem, 'lineId'>) => {
-    const lineId = makeLineId(item.productId, item.size, item.addOns);
+    const lineId = makeLineId(item.productId, item.size, item.addOns, item.message);
     setItems((prev) => {
       const existing = prev.find((i) => i.lineId === lineId);
       if (existing) {
@@ -77,7 +85,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => {
+    setItems([]);
+    setDiscountCode('');
+  }, []);
 
   const lineUnitPrice = useCallback(
     (item: CartItem) => item.price + item.addOns.reduce((sum, a) => sum + a.price, 0),
@@ -103,10 +114,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      items, addItem, removeItem, updateQuantity, clear,
+      items, addItem, removeItem, updateQuantity, clear, discountCode, setDiscountCode,
       lineUnitPrice, lineTotal, subtotal, itemCount, currency,
     }),
-    [items, addItem, removeItem, updateQuantity, clear, lineUnitPrice, lineTotal, subtotal, itemCount, currency],
+    [items, addItem, removeItem, updateQuantity, clear, discountCode, lineUnitPrice, lineTotal, subtotal, itemCount, currency],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

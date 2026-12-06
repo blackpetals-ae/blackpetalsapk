@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TextInput,
+  Linking,
   TouchableOpacity,
   Dimensions,
   Platform,
@@ -15,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useAuth } from '../lib/auth';
 
 const { width, height } = Dimensions.get('window');
 
@@ -28,15 +30,24 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Always use light theme colors (app default)
 const colors = {
-  primary: '#f91a91',
-  primaryLight: '#ff61b6',
+  primary: '#d60407',
+  primaryLight: '#ef4a4c',
   background: '#f8f5f7',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
   textSecondary: '#6b7280',
   inputBg: '#FFFFFF',
-  border: 'rgba(249, 26, 145, 0.3)',
+  border: 'rgba(214, 4, 7, 0.3)',
 };
+
+// The field has a fixed +971 prefix, so build the full E.164 number Shopify needs.
+function toE164(raw: string): string | undefined {
+  const digits = raw.replace(/\D/g, '').replace(/^(00)?971/, '').replace(/^0+/, '');
+  return digits ? `+971${digits}` : undefined;
+}
+
+const TERMS_URL = 'https://blackpetals.ae/policies/terms-of-service';
+const PRIVACY_URL = 'https://blackpetals.ae/policies/privacy-policy';
 
 export default function SignUpScreen() {
   const insets = useSafeAreaInsets();
@@ -64,9 +75,37 @@ export default function SignUpScreen() {
     return { level: 3, label: 'Strong', color: '#22c55e' };
   }, [password]);
 
-  const handleSignUp = () => {
-    // Navigate to main app
-    router.replace('/(tabs)');
+  const { signUp } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSignUp = async () => {
+    const parts = fullName.trim().split(/\s+/);
+    if (!parts[0] || !email.trim() || !password) return setError('Please fill in your name, email and password.');
+    if (password.length < 8) return setError('Password must be at least 8 characters.');
+    if (password !== confirmPassword) return setError('Passwords do not match.');
+    if (phone.trim() && !/^[2-9]\d{7,8}$/.test(toE164(phone)!.slice(4)))
+      return setError('Enter a valid UAE mobile number, e.g. 50 123 4567.');
+    if (!agreedToTerms) return setError('Please agree to the terms to continue.');
+    setBusy(true);
+    setError('');
+    try {
+      await signUp({
+        firstName: parts[0],
+        lastName: parts.slice(1).join(' '),
+        email,
+        phone: toE164(phone),
+        password,
+      });
+      router.replace('/(tabs)');
+    } catch (e: any) {
+      const m: string = e.message ?? 'Could not create your account.';
+      setError(/already (been )?taken|already exists/i.test(m) && /email/i.test(m)
+        ? 'This email already has an account. Go to Sign In and tap "Forgot Password?" to set a password.'
+        : m);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleGoBack = () => {
@@ -104,7 +143,7 @@ export default function SignUpScreen() {
               <TouchableOpacity style={styles.backButton} onPress={handleGoBack}>
                 <MaterialIcons name="arrow-back" size={moderateScale(22)} color="#FFFFFF" />
               </TouchableOpacity>
-              <Text style={styles.headerBrand}>Bloomify</Text>
+              <Text style={styles.headerBrand}>Black Petals</Text>
               <View style={styles.backButton} />
             </View>
 
@@ -245,65 +284,46 @@ export default function SignUpScreen() {
                 </View>
               </View>
 
-              {/* Terms and Conditions */}
-              <TouchableOpacity
-                style={styles.termsContainer}
-                onPress={() => setAgreedToTerms(!agreedToTerms)}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.checkbox, agreedToTerms && styles.checkboxChecked]}>
-                  {agreedToTerms && (
-                    <MaterialIcons name="check" size={moderateScale(14)} color="#FFFFFF" />
-                  )}
-                </View>
+              {/* Terms and Conditions: only the box toggles; links open the website */}
+              <View style={styles.termsContainer}>
+                <TouchableOpacity
+                  onPress={() => setAgreedToTerms(!agreedToTerms)}
+                  activeOpacity={0.7}
+                  hitSlop={8}
+                >
+                  <View style={[styles.checkbox, agreedToTerms && styles.checkboxChecked]}>
+                    {agreedToTerms && (
+                      <MaterialIcons name="check" size={moderateScale(14)} color="#FFFFFF" />
+                    )}
+                  </View>
+                </TouchableOpacity>
                 <Text style={styles.termsText}>
-                  I agree to Bloomify's{' '}
-                  <Text style={styles.termsLink}>Terms & Conditions</Text> and{' '}
-                  <Text style={styles.termsLink}>Privacy Policy</Text>.
+                  I agree to Black Petals's{' '}
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL(TERMS_URL)}>Terms & Conditions</Text> and{' '}
+                  <Text style={styles.termsLink} onPress={() => Linking.openURL(PRIVACY_URL)}>Privacy Policy</Text>.
                 </Text>
-              </TouchableOpacity>
+              </View>
+
+              {!!error && (
+                <Text style={{ color: colors.primary, textAlign: 'center', marginBottom: 8 }}>{error}</Text>
+              )}
 
               {/* Create Account Button */}
               <TouchableOpacity
+                disabled={busy}
                 style={styles.createButton}
                 onPress={handleSignUp}
                 activeOpacity={0.9}
               >
                 <LinearGradient
-                  colors={['#f91a91', '#ff61b6']}
+                  colors={['#d60407', '#ef4a4c']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.gradient}
                 >
-                  <Text style={styles.createButtonText}>Create Account</Text>
+                  <Text style={styles.createButtonText}>{busy ? 'Creating…' : 'Create Account'}</Text>
                 </LinearGradient>
               </TouchableOpacity>
-            </View>
-
-            {/* Social Login Section */}
-            <View style={styles.socialSection}>
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>Or sign up with</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <View style={styles.socialButtons}>
-                {/* Google */}
-                <TouchableOpacity style={styles.socialButton} activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="google" size={moderateScale(24)} color="#DB4437" />
-                </TouchableOpacity>
-
-                {/* Apple */}
-                <TouchableOpacity style={styles.socialButton} activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="apple" size={moderateScale(24)} color="#000000" />
-                </TouchableOpacity>
-
-                {/* Facebook */}
-                <TouchableOpacity style={styles.socialButton} activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="facebook" size={moderateScale(24)} color="#1877F2" />
-                </TouchableOpacity>
-              </View>
             </View>
 
             {/* Footer */}
@@ -337,7 +357,7 @@ const styles = StyleSheet.create({
     paddingBottom: verticalScale(30),
   },
   headerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.2)',
   },
   topBar: {
@@ -401,7 +421,7 @@ const styles = StyleSheet.create({
   tabsContainer: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(249, 26, 145, 0.2)',
+    borderBottomColor: 'rgba(214, 4, 7, 0.2)',
     marginBottom: verticalScale(10),
   },
   tab: {
@@ -412,7 +432,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#f91a91',
+    borderBottomColor: '#d60407',
   },
   tabText: {
     fontSize: moderateScale(13),
@@ -420,7 +440,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   tabTextActive: {
-    color: '#f91a91',
+    color: '#d60407',
   },
   tabTextInactive: {
     color: '#9ca3af',
@@ -443,7 +463,7 @@ const styles = StyleSheet.create({
     height: verticalScale(44),
     borderRadius: moderateScale(10),
     borderWidth: 1,
-    borderColor: 'rgba(249, 26, 145, 0.3)',
+    borderColor: 'rgba(214, 4, 7, 0.3)',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: scale(12),
   },
@@ -462,7 +482,7 @@ const styles = StyleSheet.create({
     gap: scale(6),
     paddingRight: scale(10),
     borderRightWidth: 1,
-    borderRightColor: 'rgba(249, 26, 145, 0.2)',
+    borderRightColor: 'rgba(214, 4, 7, 0.2)',
   },
   uaeFlag: {
     width: moderateScale(24),
@@ -520,14 +540,14 @@ const styles = StyleSheet.create({
     height: moderateScale(18),
     borderRadius: moderateScale(4),
     borderWidth: 1,
-    borderColor: 'rgba(249, 26, 145, 0.3)',
+    borderColor: 'rgba(214, 4, 7, 0.3)',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#f91a91',
-    borderColor: '#f91a91',
+    backgroundColor: '#d60407',
+    borderColor: '#d60407',
   },
   termsText: {
     flex: 1,
@@ -536,7 +556,7 @@ const styles = StyleSheet.create({
     lineHeight: moderateScale(16),
   },
   termsLink: {
-    color: '#f91a91',
+    color: '#d60407',
     fontWeight: '700',
   },
   createButton: {
@@ -545,7 +565,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Platform.select({
       ios: {
-        shadowColor: '#f91a91',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.25,
         shadowRadius: 8,
@@ -576,7 +596,7 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: 'rgba(249, 26, 145, 0.1)',
+    backgroundColor: 'rgba(214, 4, 7, 0.1)',
   },
   dividerText: {
     paddingHorizontal: scale(16),
@@ -596,7 +616,7 @@ const styles = StyleSheet.create({
     height: moderateScale(42),
     borderRadius: moderateScale(21),
     borderWidth: 1,
-    borderColor: 'rgba(249, 26, 145, 0.2)',
+    borderColor: 'rgba(214, 4, 7, 0.2)',
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -625,6 +645,6 @@ const styles = StyleSheet.create({
   footerLink: {
     fontSize: moderateScale(13),
     fontWeight: '700',
-    color: '#f91a91',
+    color: '#d60407',
   },
 });

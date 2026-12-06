@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useAuth } from '../lib/auth';
 
 const { width, height } = Dimensions.get('window');
 
@@ -30,6 +31,10 @@ export default function SplashScreen() {
   const spinAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
+
+  const { token } = useAuth();
+  const tokenRef = useRef<string | null>(token);
+  tokenRef.current = token;
 
   useEffect(() => {
     // Spin animation for loader
@@ -60,7 +65,7 @@ export default function SplashScreen() {
 
     // Navigate to signin after 3 seconds
     const timer = setTimeout(() => {
-      router.replace('/signin');
+      router.replace(tokenRef.current ? '/(tabs)' : '/signin');
     }, 3000);
 
     return () => clearTimeout(timer);
@@ -73,7 +78,7 @@ export default function SplashScreen() {
 
   return (
     <LinearGradient
-      colors={['#FF1493', '#FFB6C1']}
+      colors={['#d60407', '#FFB6C1']}
       style={styles.container}
       start={{ x: 0.5, y: 0 }}
       end={{ x: 0.5, y: 1 }}
@@ -126,7 +131,7 @@ export default function SplashScreen() {
 
         {/* Typography Section */}
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Bloomify</Text>
+          <Text style={styles.title}>Black Petals</Text>
           <Text style={styles.tagline}>Happiness Delivered Fresh</Text>
         </View>
       </Animated.View>

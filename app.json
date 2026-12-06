@@ -1,27 +1,24 @@
 {
   "expo": {
-    "name": "bloomify",
+    "name": "blackpetalsflowers",
     "slug": "bloomify",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bloomify",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.hazzatariq786.bloomify"
+      "bundleIdentifier": "com.blackpetalsflowers"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.hazzatariq786.bloomify"
+      "package": "com.blackpetalsflowers"
     },
     "web": {
       "output": "static",
@@ -35,25 +32,34 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "backgroundColor": "#ffffff"
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "765c84c1-6543-4373-9b13-27003ddf71a1"
+        "projectId": "bd25353f-4dcb-4f29-ab23-1c23b11af1c0"
       }
     },
-    "owner": "hazzatariq786"
+    "owner": "atozadvert",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bd25353f-4dcb-4f29-ab23-1c23b11af1c0"
+    }
   }
 }

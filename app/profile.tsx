@@ -13,6 +13,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useAuth } from '../lib/auth';
+import * as Updates from 'expo-updates';
 
 const { width, height } = Dimensions.get('window');
 
@@ -26,47 +28,38 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#f91a91',
-  background: '#FFF5F7',
+  primary: '#d60407',
+  background: '#fafafa',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
-  textSecondary: '#9e4776',
+  textSecondary: '#6b6b6b',
   textMuted: '#6b7280',
   border: 'rgba(236, 72, 153, 0.1)',
   borderLight: 'rgba(236, 72, 153, 0.2)',
-};
-
-// User profile data
-const userProfile = {
-  name: 'Sophia Anderson',
-  avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB69ozqFv2V5iaJld6OJ12MSeFJMNdTfYULz9Hg1mGsO-OF3WryUFcDzRjPfp3PFtX1Mb6VTL2fRJfElRQ-xb6EC9SdryYrrPthd6BLH3ul7Cv-COtSS6e3ck5PhCx6eDcu-oPXQogQxKmj4ozpq6E1Hq8dMu_87Sr-V_al5dE-sKqm5mqa15XrrLit2uKoIjO_H3FrwHOjH0iLNdsg5pik94v6pcPd1VneT2NYLlCFuHZ46nZhRZByokya6ckrx_FFxxADvVwnCY8',
-  membershipType: 'Gold Member',
-  stats: {
-    orders: 12,
-    wishlist: 8,
-    points: 450,
-  },
 };
 
 // Menu items
 const menuItems = [
   { id: 'account', icon: 'person', label: 'Account Info', route: null },
   { id: 'orders', icon: 'local-florist', label: 'My Orders', route: '/myorders' },
-  { id: 'addresses', icon: 'location-on', label: 'My Addresses', route: null },
-  { id: 'payment', icon: 'credit-card', label: 'Payment Methods', route: null },
-  { id: 'loyalty', icon: 'card-membership', label: 'Loyalty Program', route: null },
 ];
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { customer, signOut } = useAuth();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const userProfile = {
+    name: customer ? `${customer.firstName} ${customer.lastName}`.trim() || customer.email : 'Guest',
+    email: customer?.email ?? 'Sign in to see your account',
+    addresses: customer?.addresses.length ?? 0,
+  };
 
   const handleGoBack = () => {
     router.back();
   };
 
-  const handleLogout = () => {
-    // Navigate to sign in screen
+  const handleLogout = async () => {
+    await signOut();
     router.replace('/signin');
   };
 
@@ -108,26 +101,21 @@ export default function ProfileScreen() {
           </View>
           <Text style={styles.userName}>{userProfile.name}</Text>
           <View style={styles.membershipBadge}>
-            <MaterialIcons name="stars" size={moderateScale(16)} color={colors.primary} />
-            <Text style={styles.membershipText}>{userProfile.membershipType}</Text>
+            <MaterialIcons name="mail" size={moderateScale(16)} color={colors.primary} />
+            <Text style={styles.membershipText}>{userProfile.email}</Text>
           </View>
         </View>
 
-        {/* Stats Section */}
         <View style={styles.statsContainer}>
           <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Orders</Text>
-            <Text style={styles.statValue}>{userProfile.stats.orders}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Wishlist</Text>
-            <Text style={styles.statValue}>{userProfile.stats.wishlist}</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Points</Text>
-            <Text style={styles.statValue}>{userProfile.stats.points}</Text>
+            <Text style={styles.statLabel}>Saved addresses</Text>
+            <Text style={styles.statValue}>{userProfile.addresses}</Text>
           </View>
         </View>
+
+        <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12, marginBottom: 8 }}>
+          Version {Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded build'}
+        </Text>
 
         {/* Menu List */}
         <View style={styles.menuSection}>
@@ -278,7 +266,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(249, 26, 145, 0.1)',
+    backgroundColor: 'rgba(214, 4, 7, 0.1)',
   },
   verifiedBadge: {
     position: 'absolute',
@@ -307,10 +295,10 @@ const styles = StyleSheet.create({
     marginTop: verticalScale(8),
     paddingHorizontal: scale(16),
     paddingVertical: verticalScale(6),
-    backgroundColor: 'rgba(249, 26, 145, 0.1)',
+    backgroundColor: 'rgba(214, 4, 7, 0.1)',
     borderRadius: moderateScale(20),
     borderWidth: 1,
-    borderColor: 'rgba(249, 26, 145, 0.2)',
+    borderColor: 'rgba(214, 4, 7, 0.2)',
   },
   membershipText: {
     fontSize: moderateScale(14),
@@ -348,7 +336,7 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: moderateScale(10),
     fontWeight: '500',
-    color: 'rgba(249, 26, 145, 0.8)',
+    color: 'rgba(214, 4, 7, 0.8)',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: verticalScale(4),
@@ -395,7 +383,7 @@ const styles = StyleSheet.create({
     width: moderateScale(40),
     height: moderateScale(40),
     borderRadius: moderateScale(12),
-    backgroundColor: 'rgba(249, 26, 145, 0.1)',
+    backgroundColor: 'rgba(214, 4, 7, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },

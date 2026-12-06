@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,14 +11,18 @@ import {
   StatusBar,
   TextInput,
   Image,
+  FlatList,
+  Linking,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCart } from '../lib/cart';
-import { ADD_ONS } from '../lib/addons';
-import { formatPrice } from '../lib/shopify';
+import { getAddOns, type AddOnDef } from '../lib/addons';
+import { formatPrice, getProductDetails, type ProductMedia } from '../lib/shopify';
 
 const { width, height } = Dimensions.get('window');
 
@@ -32,7 +36,7 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#f91a91',
+  primary: '#d60407',
   background: '#f8f5f7',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
@@ -41,10 +45,8 @@ const colors = {
 };
 
 // Size options
-const sizeOptions = ['Small', 'Medium', 'Large'];
 
 // Add-ons come from lib/addons.ts so every screen agrees on the price.
-const addOns = ADD_ONS;
 
 
 export default function ProductDetailsScreen() {
@@ -56,6 +58,7 @@ export default function ProductDetailsScreen() {
   // rather than as a made-up number.
   const product = {
     id: (params.id as string) ?? '',
+    variantId: (params.variantId as string) ?? '',
     name: (params.name as string) ?? '',
     price: params.price !== undefined ? Number(params.price) : NaN,
     currency: (params.currency as string) || 'AED',
@@ -66,11 +69,48 @@ export default function ProductDetailsScreen() {
   };
   const hasPrice = Number.isFinite(product.price);
 
-  const [selectedSize, setSelectedSize] = useState('Medium');
   const [isFavorite, setIsFavorite] = useState(false);
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [personalMessage, setPersonalMessage] = useState('');
   const { addItem } = useCart();
+  const [addOns, setAddOns] = useState<AddOnDef[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    getAddOns()
+      .then(list => mounted && setAddOns(list))
+      .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Full gallery (images + videos) and full description load from Shopify; the
+  // single image/description passed from the list show meanwhile.
+  const [media, setMedia] = useState<ProductMedia[]>(
+    product.image ? [{ type: 'image', url: product.image }] : []
+  );
+  const [fullDescription, setFullDescription] = useState('');
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    if (!product.id) return;
+    let mounted = true;
+    getProductDetails(product.id)
+      .then(d => {
+        if (!mounted) return;
+        if (d.media.length) setMedia(d.media);
+        if (d.description) setFullDescription(d.description);
+      })
+      .catch(err => console.warn('[shopify] getProductDetails failed:', String(err)));
+    return () => {
+      mounted = false;
+    };
+  }, [product.id]);
+
+  const onGalleryScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / width));
+  };
 
   const toggleAddOn = (addOnId: string) => {
     setSelectedAddOns(prev =>
@@ -88,15 +128,17 @@ export default function ProductDetailsScreen() {
     if (!hasPrice) return;
     addItem({
       productId: product.id,
+      variantId: product.variantId,
       name: product.name,
       image: product.image,
       price: product.price,
       currency: product.currency,
-      size: selectedSize,
+      size: '',
       addOns: selectedAddOns.map((id) => {
         const a = addOns.find((x) => x.id === id)!;
-        return { id: a.id, name: a.name, price: a.price };
+        return { id: a.id, variantId: a.variantId, name: a.name, price: a.price };
       }),
+      message: personalMessage.trim() || undefined,
       quantity: 1,
     });
     router.push('/cart');
@@ -120,45 +162,72 @@ export default function ProductDetailsScreen() {
       >
         {/* Hero Image Section */}
         <View style={styles.heroContainer}>
-          <ImageBackground
-            source={{ uri: product.image }}
-            style={styles.heroImage}
-            resizeMode="cover"
-          >
-            <LinearGradient
-              colors={['rgba(0,0,0,0.4)', 'transparent', 'transparent']}
-              style={styles.heroGradient}
-            >
-              {/* Top Navigation */}
-              <View style={[styles.topNav, { paddingTop: insets.top + verticalScale(8) }]}>
-                <TouchableOpacity style={styles.glassButton} onPress={handleGoBack}>
-                  <MaterialIcons name="arrow-back" size={moderateScale(24)} color="#FFFFFF" />
-                </TouchableOpacity>
-                <View style={styles.topNavRight}>
-                  <TouchableOpacity style={styles.glassButton}>
-                    <MaterialIcons name="share" size={moderateScale(24)} color="#FFFFFF" />
-                  </TouchableOpacity>
+          <FlatList
+            data={media}
+            keyExtractor={(m, i) => `${m.type}-${i}`}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onScroll={onGalleryScroll}
+            scrollEventThrottle={16}
+            renderItem={({ item }) => (
+              <View style={{ width, height: height * 0.5 }}>
+                <Image
+                  source={{ uri: item.type === 'video' ? item.poster : item.url }}
+                  style={{ width, height: height * 0.5 }}
+                  resizeMode="cover"
+                />
+                {item.type === 'video' && (
                   <TouchableOpacity
-                    style={styles.glassButton}
-                    onPress={() => setIsFavorite(!isFavorite)}
+                    style={styles.playButton}
+                    activeOpacity={0.8}
+                    onPress={() => Linking.openURL(item.url)}
                   >
-                    <MaterialIcons
-                      name={isFavorite ? 'favorite' : 'favorite-border'}
-                      size={moderateScale(24)}
-                      color={isFavorite ? colors.primary : '#FFFFFF'}
-                    />
+                    <MaterialIcons name="play-arrow" size={moderateScale(40)} color="#FFFFFF" />
                   </TouchableOpacity>
-                </View>
+                )}
               </View>
-            </LinearGradient>
+            )}
+          />
 
-            {/* Image Pagination */}
-            <View style={styles.pagination}>
-              <View style={[styles.paginationDot, styles.paginationDotActive]} />
-              <View style={styles.paginationDot} />
-              <View style={styles.paginationDot} />
+          {/* Top Navigation (overlay) */}
+          <LinearGradient
+            colors={['rgba(0,0,0,0.4)', 'transparent']}
+            style={[styles.heroOverlay, { pointerEvents: 'box-none' }]}
+          >
+            <View style={[styles.topNav, { paddingTop: insets.top + verticalScale(8) }]}>
+              <TouchableOpacity style={styles.glassButton} onPress={handleGoBack}>
+                <MaterialIcons name="arrow-back" size={moderateScale(24)} color="#FFFFFF" />
+              </TouchableOpacity>
+              <View style={styles.topNavRight}>
+                <TouchableOpacity style={styles.glassButton}>
+                  <MaterialIcons name="share" size={moderateScale(24)} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.glassButton}
+                  onPress={() => setIsFavorite(!isFavorite)}
+                >
+                  <MaterialIcons
+                    name={isFavorite ? 'favorite' : 'favorite-border'}
+                    size={moderateScale(24)}
+                    color={isFavorite ? colors.primary : '#FFFFFF'}
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
-          </ImageBackground>
+          </LinearGradient>
+
+          {/* Image Pagination */}
+          {media.length > 1 && (
+            <View style={styles.pagination} pointerEvents="none">
+              {media.map((_, i) => (
+                <View
+                  key={i}
+                  style={[styles.paginationDot, i === activeSlide && styles.paginationDotActive]}
+                />
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Product Details Card */}
@@ -182,33 +251,7 @@ export default function ProductDetailsScreen() {
           </View>
 
           {/* Description */}
-          <Text style={styles.description}>{product.description}</Text>
-
-          {/* Size Selector */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>SELECT SIZE</Text>
-            <View style={styles.sizeOptions}>
-              {sizeOptions.map((size) => (
-                <TouchableOpacity
-                  key={size}
-                  style={[
-                    styles.sizeButton,
-                    selectedSize === size && styles.sizeButtonActive,
-                  ]}
-                  onPress={() => setSelectedSize(size)}
-                >
-                  <Text
-                    style={[
-                      styles.sizeButtonText,
-                      selectedSize === size && styles.sizeButtonTextActive,
-                    ]}
-                  >
-                    {size}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+          <Text style={styles.description}>{fullDescription || product.description}</Text>
 
           {/* Add-ons Section */}
           <View style={styles.section}>
@@ -235,8 +278,8 @@ export default function ProductDetailsScreen() {
                   <View style={styles.addOnImageContainer}>
                     <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
                   </View>
-                  <Text style={styles.addOnName}>{addOn.name}</Text>
-                  <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, product.currency)}</Text>
+                  <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
+                  <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, addOn.currency)}</Text>
                   <TouchableOpacity
                     style={styles.addOnButton}
                     onPress={() => toggleAddOn(addOn.id)}
@@ -298,6 +341,26 @@ const styles = StyleSheet.create({
   },
   heroGradient: {
     flex: 1,
+  },
+  heroOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: verticalScale(120),
+  },
+  playButton: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -moderateScale(32),
+    marginLeft: -moderateScale(32),
+    width: moderateScale(64),
+    height: moderateScale(64),
+    borderRadius: moderateScale(32),
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topNav: {
     flexDirection: 'row',
@@ -480,7 +543,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   addOnCardActive: {
-    borderColor: 'rgba(249, 26, 145, 0.2)',
+    borderColor: 'rgba(214, 4, 7, 0.2)',
   },
   addOnImageContainer: {
     width: moderateScale(64),

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   TouchableOpacity,
   Dimensions,
   Platform,
@@ -15,8 +16,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { getProducts, formatPrice, type ShopifyProduct } from '../lib/shopify';
+import { router, useLocalSearchParams } from 'expo-router';
+import {
+  getAllProducts,
+  getCategoryTabs,
+  getProductsByCollection,
+  formatPrice,
+  type ShopifyProduct,
+} from '../lib/shopify';
 import { useCart } from '../lib/cart';
 
 const { width, height } = Dimensions.get('window');
@@ -31,23 +38,13 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#ed2690',
+  primary: '#d60407',
   background: '#f8f6f7',
   cardBg: '#FFFFFF',
   text: '#1b0d15',
-  textSecondary: '#9a4c75',
-  border: '#e7cfdc',
+  textSecondary: '#6b6b6b',
+  border: '#e5e5e5',
 };
-
-// Category tabs
-const categoryTabs = [
-  { id: 'all', name: 'All' },
-  { id: 'roses', name: 'Roses' },
-  { id: 'lilies', name: 'Lilies' },
-  { id: 'tulips', name: 'Tulips' },
-  { id: 'sunflowers', name: 'Sunflowers' },
-  { id: 'orchids', name: 'Orchids' },
-];
 
 // Products are now loaded live from Shopify (see lib/shopify.ts).
 
@@ -64,9 +61,32 @@ export default function CategoryScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // When opened from a collection card we get its handle + title.
+  const { handle, name } = useLocalSearchParams<{ handle?: string; name?: string }>();
+
+  // Tabs (All + Shopify collections) are only used when no specific collection was opened.
+  const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
+  useEffect(() => {
+    if (handle) return;
+    let mounted = true;
+    getCategoryTabs()
+      .then(list => {
+        if (mounted) setTabs([{ id: 'all', name: 'All' }, ...list.map(t => ({ id: t.handle, name: t.name }))]);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [handle]);
+
+  // Which collection to load: the one we were opened with, else the active tab (null = all products).
+  const collectionHandle = handle ?? (activeTab === 'all' ? null : activeTab);
+
   useEffect(() => {
     let mounted = true;
-    getProducts(50)
+    setLoading(true);
+    setError(null);
+    (collectionHandle ? getProductsByCollection(collectionHandle) : getAllProducts())
       .then(data => {
         if (mounted) setProducts(data);
       })
@@ -79,7 +99,7 @@ export default function CategoryScreen() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [collectionHandle]);
 
   const toggleFavorite = (productId: string) => {
     setFavorites(prev =>
@@ -90,10 +110,7 @@ export default function CategoryScreen() {
   };
 
   const filteredProducts = products.filter(product => {
-    // The tabs are flower-type keywords; match them against the product title.
-    const matchesCategory =
-      activeTab === 'all' ||
-      product.name.toLowerCase().includes(activeTab.toLowerCase());
+    const matchesCategory = true; // tab selection is handled by loading that collection
     const matchesSearch = product.name
       .toLowerCase()
       .includes(searchText.toLowerCase());
@@ -111,11 +128,12 @@ export default function CategoryScreen() {
   const handleQuickAdd = (product: ShopifyProduct) => {
     addItem({
       productId: product.id,
+      variantId: product.variantId,
       name: product.name,
       image: product.image,
       price: product.price,
       currency: product.currency,
-      size: 'Medium',
+      size: '',
       addOns: [],
       quantity: 1,
     });
@@ -134,6 +152,7 @@ export default function CategoryScreen() {
         reviews: '0',
         description: product.description,
         image: product.image,
+        variantId: product.variantId,
       },
     });
   };
@@ -149,7 +168,7 @@ export default function CategoryScreen() {
             <MaterialIcons name="arrow-back-ios" size={moderateScale(24)} color={colors.text} />
           </TouchableOpacity>
           
-          <Text style={styles.headerTitle}>Categories</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>{name || 'Categories'}</Text>
           
           <View style={styles.headerRight}>
             <TouchableOpacity 
@@ -184,7 +203,8 @@ export default function CategoryScreen() {
           </View>
         )}
 
-        {/* Category Tabs */}
+        {/* Flower-type tabs only apply to the all-products view, not a collection */}
+        {!handle && (
         <View style={styles.tabsContainer}>
           <ScrollView
             ref={tabScrollRef}
@@ -192,7 +212,7 @@ export default function CategoryScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.tabsContent}
           >
-            {categoryTabs.map((tab) => (
+            {tabs.map((tab) => (
               <TouchableOpacity
                 key={tab.id}
                 style={[
@@ -213,83 +233,85 @@ export default function CategoryScreen() {
             ))}
           </ScrollView>
         </View>
+        )}
       </View>
 
-      {/* Product Grid */}
-      <ScrollView
+      {/* Product Grid (virtualised: only visible cards are rendered) */}
+      <FlatList
+        data={loading || error ? [] : filteredProducts}
+        keyExtractor={(product) => product.id}
+        numColumns={2}
+        columnWrapperStyle={{ gap: scale(16) }}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews
         contentContainerStyle={[
           styles.gridContainer,
-          { paddingBottom: insets.bottom + verticalScale(100) },
+          { gap: scale(16), paddingBottom: insets.bottom + verticalScale(100) },
         ]}
-      >
-        {loading && (
-          <View style={styles.stateContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.stateText}>Loading flowers…</Text>
-          </View>
-        )}
-
-        {!loading && error && (
-          <View style={styles.stateContainer}>
-            <MaterialIcons name="error-outline" size={moderateScale(40)} color={colors.primary} />
-            <Text style={styles.stateText}>{error}</Text>
-          </View>
-        )}
-
-        {!loading && !error && filteredProducts.length === 0 && (
-          <View style={styles.stateContainer}>
-            <MaterialIcons name="local-florist" size={moderateScale(40)} color={colors.textSecondary} />
-            <Text style={styles.stateText}>No products found</Text>
-          </View>
-        )}
-
-        <View style={styles.grid}>
-          {filteredProducts.map((product) => (
-            <TouchableOpacity
-              key={product.id}
-              style={styles.productCard}
-              activeOpacity={0.9}
-              onPress={() => navigateToProduct(product)}
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.stateContainer}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={styles.stateText}>Loading flowers…</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.stateContainer}>
+              <MaterialIcons name="error-outline" size={moderateScale(40)} color={colors.primary} />
+              <Text style={styles.stateText}>{error}</Text>
+            </View>
+          ) : (
+            <View style={styles.stateContainer}>
+              <MaterialIcons name="local-florist" size={moderateScale(40)} color={colors.textSecondary} />
+              <Text style={styles.stateText}>No products found</Text>
+            </View>
+          )
+        }
+        renderItem={({ item: product }) => (
+          <TouchableOpacity
+            style={styles.productCard}
+            activeOpacity={0.9}
+            onPress={() => navigateToProduct(product)}
+          >
+            <ImageBackground
+              source={{ uri: product.image }}
+              style={styles.productImage}
+              imageStyle={styles.productImageStyle}
             >
-              <ImageBackground
-                source={{ uri: product.image }}
-                style={styles.productImage}
-                imageStyle={styles.productImageStyle}
+              <LinearGradient
+                colors={['transparent', 'transparent', 'rgba(0,0,0,0.7)']}
+                locations={[0, 0.4, 1]}
+                style={styles.productGradient}
               >
-                <LinearGradient
-                  colors={['transparent', 'transparent', 'rgba(0,0,0,0.7)']}
-                  locations={[0, 0.4, 1]}
-                  style={styles.productGradient}
+                {/* Wishlist Button */}
+                <TouchableOpacity
+                  style={styles.wishlistButton}
+                  onPress={() => toggleFavorite(product.id)}
                 >
-                  {/* Wishlist Button */}
-                  <TouchableOpacity
-                    style={styles.wishlistButton}
-                    onPress={() => toggleFavorite(product.id)}
-                  >
-                    <MaterialIcons
-                      name={favorites.includes(product.id) ? 'favorite' : 'favorite-border'}
-                      size={moderateScale(20)}
-                      color="#FFFFFF"
-                    />
-                  </TouchableOpacity>
+                  <MaterialIcons
+                    name={favorites.includes(product.id) ? 'favorite' : 'favorite-border'}
+                    size={moderateScale(20)}
+                    color="#FFFFFF"
+                  />
+                </TouchableOpacity>
 
-                  {/* Add to Cart Button */}
-                  <TouchableOpacity style={styles.addToCartButton} onPress={() => handleQuickAdd(product)}>
-                    <MaterialIcons name="add" size={moderateScale(24)} color="#FFFFFF" />
-                  </TouchableOpacity>
+                {/* Add to Cart Button */}
+                <TouchableOpacity style={styles.addToCartButton} onPress={() => handleQuickAdd(product)}>
+                  <MaterialIcons name="add" size={moderateScale(24)} color="#FFFFFF" />
+                </TouchableOpacity>
 
-                  {/* Product Info */}
-                  <View style={styles.productInfo}>
-                    <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
-                    <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
-                  </View>
-                </LinearGradient>
-              </ImageBackground>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
+                {/* Product Info */}
+                <View style={styles.productInfo}>
+                  <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
+                  <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
+                </View>
+              </LinearGradient>
+            </ImageBackground>
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Floating Filter Button */}
       <TouchableOpacity style={[styles.filterFab, { bottom: insets.bottom + verticalScale(90) }]}>
@@ -392,7 +414,7 @@ const styles = StyleSheet.create({
   },
   tabsContainer: {
     borderBottomWidth: 1,
-    borderBottomColor: '#e7cfdc',
+    borderBottomColor: '#e5e5e5',
   },
   tabsContent: {
     paddingHorizontal: scale(16),
@@ -404,15 +426,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabActive: {
-    borderBottomColor: '#ed2690',
+    borderBottomColor: '#d60407',
   },
   tabText: {
     fontSize: moderateScale(14),
     fontWeight: '700',
-    color: '#9a4c75',
+    color: '#6b6b6b',
   },
   tabTextActive: {
-    color: '#ed2690',
+    color: '#d60407',
   },
   gridContainer: {
     padding: scale(16),
@@ -426,7 +448,7 @@ const styles = StyleSheet.create({
   stateText: {
     fontSize: moderateScale(14),
     fontWeight: '600',
-    color: '#9a4c75',
+    color: '#6b6b6b',
     textAlign: 'center',
     paddingHorizontal: scale(24),
   },
@@ -470,7 +492,7 @@ const styles = StyleSheet.create({
     width: moderateScale(40),
     height: moderateScale(40),
     borderRadius: moderateScale(20),
-    backgroundColor: '#ed2690',
+    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({
@@ -503,14 +525,14 @@ const styles = StyleSheet.create({
     right: scale(16),
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ed2690',
+    backgroundColor: '#d60407',
     paddingHorizontal: scale(20),
     paddingVertical: verticalScale(14),
     borderRadius: moderateScale(28),
     gap: scale(8),
     ...Platform.select({
       ios: {
-        shadowColor: '#ed2690',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 16,
@@ -546,9 +568,9 @@ const styles = StyleSheet.create({
   navLabel: {
     fontSize: moderateScale(12),
     fontWeight: '500',
-    color: '#9a4c75',
+    color: '#6b6b6b',
   },
   navLabelActive: {
-    color: '#ed2690',
+    color: '#d60407',
   },
 });

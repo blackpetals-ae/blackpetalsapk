@@ -29,12 +29,12 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#ff1492',
+  primary: '#d60407',
   background: '#f8f5f7',
   cardBg: '#FFFFFF',
   text: '#1d0c15',
-  textSecondary: '#a14576',
-  border: '#fce7f3',
+  textSecondary: '#6b6b6b',
+  border: '#f1f1f1',
 };
 
 // Occasion items
@@ -117,6 +117,7 @@ export default function ShopOccasionScreen() {
         currency: product.currency,
         description: product.description,
         image: product.image,
+        variantId: product.variantId,
       },
     });
   };
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
     borderRadius: moderateScale(16),
     padding: scale(12),
     borderWidth: 1,
-    borderColor: '#fce7f3',
+    borderColor: '#f1f1f1',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -486,7 +487,7 @@ const styles = StyleSheet.create({
     borderRadius: moderateScale(16),
     padding: scale(16),
     borderWidth: 1,
-    borderColor: '#fdf2f8',
+    borderColor: '#fafafa',
     gap: verticalScale(12),
   },
   featureIconContainer: {
@@ -516,7 +517,7 @@ const styles = StyleSheet.create({
     borderRadius: moderateScale(16),
     padding: scale(20),
     borderWidth: 1,
-    borderColor: '#fdf2f8',
+    borderColor: '#fafafa',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -564,7 +565,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: 'rgba(255, 255, 255, 0.9)',
     borderTopWidth: 1,
-    borderTopColor: '#fce7f3',
+    borderTopColor: '#f1f1f1',
     paddingHorizontal: scale(24),
     paddingTop: verticalScale(12),
     ...Platform.select({

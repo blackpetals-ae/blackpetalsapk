@@ -9,11 +9,15 @@ import {
   Platform,
   Image,
   KeyboardAvoidingView,
+  Alert,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useAuth } from '../lib/auth';
+import { recoverPassword } from '../lib/account';
 
 const { width, height } = Dimensions.get('window');
 
@@ -27,12 +31,12 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Always use light theme colors (app default)
 const colors = {
-  primary: '#FF1493',
-  primaryLight: '#FF69B4',
+  primary: '#d60407',
+  primaryLight: '#ef4a4c',
   background: '#f8f5f7',
   cardBg: '#FFFFFF',
   text: '#1d0c15',
-  textSecondary: '#a14576',
+  textSecondary: '#6b6b6b',
   inputBg: 'rgba(248, 245, 247, 0.5)',
   border: 'rgba(255, 20, 147, 0.2)',
 };
@@ -44,9 +48,44 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSignIn = () => {
-    // Navigate to main app
-    router.replace('/(tabs)');
+  const { signIn } = useAuth();
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSignIn = async () => {
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await signIn(email, password);
+      router.replace((next as any) || '/(tabs)');
+    } catch (e: any) {
+      const msg: string = e.message ?? 'Sign in failed';
+      setError(
+        /incorrect email or password/i.test(msg)
+          ? 'Incorrect email or password. If you created your account on the website (or have no password yet), tap "Forgot Password?" to set one.'
+          : msg,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleForgot = async () => {
+    if (!email.trim()) {
+      setError('Enter your email above, then tap Forgot Password.');
+      return;
+    }
+    try {
+      await recoverPassword(email);
+      Alert.alert('Check your email', 'If an account exists for this email, we sent a link to set or reset your password. Then come back and sign in.');
+    } catch (e: any) {
+      setError(e.message ?? 'Could not send the reset email.');
+    }
   };
 
   const handleSignUp = () => {
@@ -66,9 +105,14 @@ export default function SignInScreen() {
       />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardView}
       >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1 }}
+        >
         <View
           style={[
             styles.mainContent,
@@ -82,7 +126,7 @@ export default function SignInScreen() {
               size={moderateScale(48)}
               color={colors.primary}
             />
-            <Text style={[styles.brandName, { color: colors.text }]}>Bloomify</Text>
+            <Text style={[styles.brandName, { color: colors.text }]}>Black Petals</Text>
             <Text style={[styles.tagline, { color: colors.primary }]}>
               Where every bouquet tells a story
             </Text>
@@ -90,7 +134,7 @@ export default function SignInScreen() {
 
           {/* Welcome Message */}
           <Text style={[styles.welcomeText, { color: colors.text }]}>
-            Welcome to Bloomify!
+            Welcome to Black Petals!
           </Text>
 
           {/* Auth Card */}
@@ -132,7 +176,7 @@ export default function SignInScreen() {
                 <View style={[styles.inputWrapper, { borderColor: colors.border, backgroundColor: colors.inputBg }]}>
                   <TextInput
                     style={[styles.input, { color: colors.text }]}
-                    placeholder="hello@bloomify.com"
+                    placeholder="hello@example.com"
                     placeholderTextColor="rgba(255, 20, 147, 0.4)"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -167,64 +211,35 @@ export default function SignInScreen() {
               </View>
 
               {/* Forgot Password */}
-              <TouchableOpacity style={styles.forgotPassword}>
+              <TouchableOpacity style={styles.forgotPassword} onPress={handleForgot}>
                 <Text style={[styles.forgotPasswordText, { color: colors.primary }]}>
                   Forgot Password?
                 </Text>
               </TouchableOpacity>
 
+              {!!error && (
+                <Text style={{ color: colors.primary, textAlign: 'center', marginBottom: 8 }}>{error}</Text>
+              )}
+
               {/* Sign In Button */}
               <TouchableOpacity
-                style={styles.signInButton}
+                style={[styles.signInButton, busy && { opacity: 0.6 }]}
+                disabled={busy}
                 onPress={handleSignIn}
                 activeOpacity={0.9}
               >
                 <LinearGradient
-                  colors={['#FF1493', '#FF69B4']}
+                  colors={['#d60407', '#ef4a4c']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.gradient}
                 >
-                  <Text style={styles.signInButtonText}>Sign In</Text>
+                  <Text style={styles.signInButtonText}>{busy ? 'Signing in…' : 'Sign In'}</Text>
                 </LinearGradient>
               </TouchableOpacity>
-            </View>
-
-            {/* Social Auth Section */}
-            <View style={styles.socialSection}>
-              <View style={styles.divider}>
-                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                <Text style={[styles.dividerText, { color: 'rgba(255, 20, 147, 0.6)' }]}>
-                  Or continue with
-                </Text>
-                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-              </View>
-
-              <View style={styles.socialButtons}>
-                {/* Google */}
-                <TouchableOpacity
-                  style={[styles.socialButton, { borderColor: colors.border, backgroundColor: '#FFFFFF' }]}
-                  activeOpacity={0.8}
-                >
-                  <MaterialCommunityIcons name="google" size={moderateScale(24)} color="#DB4437" />
-                </TouchableOpacity>
-
-                {/* Facebook */}
-                <TouchableOpacity
-                  style={[styles.socialButton, { borderColor: colors.border, backgroundColor: '#1877F2' }]}
-                  activeOpacity={0.8}
-                >
-                  <MaterialCommunityIcons name="facebook" size={moderateScale(24)} color="#FFFFFF" />
-                </TouchableOpacity>
-
-                {/* Apple */}
-                <TouchableOpacity
-                  style={[styles.socialButton, { borderColor: colors.border, backgroundColor: '#000000' }]}
-                  activeOpacity={0.8}
-                >
-                  <MaterialCommunityIcons name="apple" size={moderateScale(24)} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity style={{ alignItems: 'center', marginTop: 16 }} onPress={() => router.replace('/(tabs)')}>
+                <Text style={{ color: colors.textSecondary }}>Browse as guest</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -238,6 +253,7 @@ export default function SignInScreen() {
             </TouchableOpacity>
           </View>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -248,14 +264,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   watermark: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     opacity: 0.1,
   },
   keyboardView: {
     flex: 1,
   },
   mainContent: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: scale(24),
     justifyContent: 'space-between',
   },
@@ -287,7 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...Platform.select({
       ios: {
-        shadowColor: '#FF1493',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.15,
         shadowRadius: 24,
@@ -311,10 +327,10 @@ const styles = StyleSheet.create({
     borderRadius: moderateScale(24),
   },
   segmentButtonActive: {
-    backgroundColor: '#FF1493',
+    backgroundColor: '#d60407',
     ...Platform.select({
       ios: {
-        shadowColor: '#FF1493',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -364,7 +380,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Platform.select({
       ios: {
-        shadowColor: '#FF1493',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,

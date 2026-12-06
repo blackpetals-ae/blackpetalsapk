@@ -28,11 +28,11 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Light theme colors
 const colors = {
-  primary: '#f91a91',
+  primary: '#d60407',
   background: '#f8f5f7',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
-  textSecondary: '#9e4776',
+  textSecondary: '#6b6b6b',
   textMuted: '#6b7280',
   border: 'rgba(0, 0, 0, 0.05)',
 };
@@ -137,8 +137,11 @@ export default function OrderReceiptScreen() {
               <View style={styles.productInfo}>
                 <Text style={styles.productName}>{item.name}</Text>
                 <Text style={styles.productQty}>
-                  {[item.size, ...item.addOns.map((a) => a.name)].join(' · ')} · Qty: {item.quantity}
+                  {[item.size, ...item.addOns.map((a) => a.name)].filter(Boolean).join(' · ')} · Qty: {item.quantity}
                 </Text>
+                {!!item.message && (
+                  <Text style={styles.productQty}>Message: “{item.message}”</Text>
+                )}
               </View>
               <Text style={styles.productPrice}>{formatPrice(lineTotal(item), item.currency)}</Text>
             </View>
@@ -245,7 +248,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(249, 26, 145, 0.1)',
+    backgroundColor: 'rgba(214, 4, 7, 0.1)',
     paddingHorizontal: scale(16),
     paddingVertical: verticalScale(6),
     borderRadius: moderateScale(20),

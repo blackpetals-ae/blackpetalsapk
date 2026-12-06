@@ -23,7 +23,8 @@ import { getCollections, type ShopifyCollection } from '../../lib/shopify';
 // Menu items for drawer
 const menuItems = [
   { id: 'home', icon: 'home', label: 'Home', route: null },
-  { id: 'occasion', icon: 'celebration', label: 'Shop by Occasion', route: '/shopoccasion' },
+  { id: 'occasion', icon: 'celebration', label: 'Shop by Occasion', route: '/collections?type=occasions' },
+  { id: 'seasonal', icon: 'ac-unit', label: 'Seasonal Collections', route: '/collections?type=seasonal' },
   { id: 'categories', icon: 'category', label: 'Categories', route: '/category' },
   { id: 'cart', icon: 'shopping-cart', label: 'My Cart', route: '/cart' },
   { id: 'deals', icon: 'local-offer', label: 'Flash Deals', route: null },
@@ -47,11 +48,11 @@ const moderateScale = (size: number, factor = 0.5) =>
 
 // Always use light theme colors (app default)
 const colors = {
-  primary: '#f91f94',
-  background: '#FFF5F7',
+  primary: '#d60407',
+  background: '#fafafa',
   cardBg: '#FFFFFF',
   text: '#1c0d15',
-  textSecondary: '#9e4776',
+  textSecondary: '#6b6b6b',
 };
 
 // Quick action items
@@ -59,8 +60,9 @@ const quickActions = [
   {
     icon: 'auto-awesome',
     label: 'Custom Bouquet',
-    gradient: ['#f91f94', '#ff6fb1'] as const,
-    shadowColor: '#f91f94',
+    subtitle: 'Coming soon...',
+    gradient: ['#d60407', '#ef4a4c'] as const,
+    shadowColor: '#d60407',
     route: null,
   },
   {
@@ -82,7 +84,14 @@ const quickActions = [
     label: 'By Occasion',
     gradient: ['#16a34a', '#4ade80'] as const,
     shadowColor: '#16a34a',
-    route: '/shopoccasion',
+    route: '/collections?type=occasions',
+  },
+  {
+    icon: 'ac-unit',
+    label: 'Seasonal',
+    gradient: ['#0284c7', '#38bdf8'] as const,
+    shadowColor: '#0284c7',
+    route: '/collections?type=seasonal',
   },
 ];
 
@@ -119,12 +128,13 @@ export default function HomeScreen() {
 
   useEffect(() => {
     let mounted = true;
-    getCollections(10)
+    getCollections()
       .then(data => {
         if (mounted && data.length) setCollections(data);
       })
-      .catch(() => {
+      .catch(err => {
         // Keep the fallback categories on failure.
+        console.warn('[shopify] getCollections failed:', String(err));
       });
     return () => {
       mounted = false;
@@ -203,7 +213,7 @@ export default function HomeScreen() {
               <View style={styles.drawerLogoContainer}>
                 <MaterialIcons name="local-florist" size={moderateScale(32)} color="#FFFFFF" />
               </View>
-              <Text style={styles.drawerBrandName}>Bloomify</Text>
+              <Text style={styles.drawerBrandName}>Black Petals</Text>
               <Text style={styles.drawerTagline}>Fresh Flowers Delivered</Text>
             </View>
 
@@ -259,7 +269,7 @@ export default function HomeScreen() {
               <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
             </TouchableOpacity>
             <View style={styles.brandContainer}>
-              <Text style={styles.brandName}>Bloomify</Text>
+              <Text style={styles.brandName}>Black Petals</Text>
               <View style={styles.locationContainer}>
                 <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
                 <Text style={styles.locationText}>Dubai, UAE</Text>
@@ -363,7 +373,12 @@ export default function HomeScreen() {
                   end={{ x: 1, y: 1 }}
                 >
                   <MaterialIcons name={action.icon as any} size={moderateScale(28)} color="#FFFFFF" />
-                  <Text style={styles.quickActionText}>{action.label}</Text>
+                  <View>
+                    <Text style={styles.quickActionText}>{action.label}</Text>
+                    {'subtitle' in action && !!action.subtitle && (
+                      <Text style={styles.quickActionSubtext}>{action.subtitle}</Text>
+                    )}
+                  </View>
                 </LinearGradient>
               </TouchableOpacity>
             ))}
@@ -377,7 +392,7 @@ export default function HomeScreen() {
               <View style={styles.sectionDot} />
               <Text style={styles.sectionTitle}>Shop by Category</Text>
             </View>
-            <TouchableOpacity onPress={() => router.push('/category')}>
+            <TouchableOpacity onPress={() => router.push('/collections?type=all' as any)}>
               <Text style={styles.seeAllText}>See All</Text>
             </TouchableOpacity>
           </View>
@@ -387,7 +402,13 @@ export default function HomeScreen() {
                 key={index}
                 style={styles.categoryCard}
                 activeOpacity={0.9}
-                onPress={() => router.push('/category')}
+                onPress={() =>
+                  router.push(
+                    category.handle
+                      ? { pathname: '/category', params: { handle: category.handle, name: category.name } }
+                      : '/category'
+                  )
+                }
               >
                 <ImageBackground
                   source={{ uri: category.image }}
@@ -483,7 +504,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: scale(16),
     paddingBottom: verticalScale(12),
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(249, 31, 148, 0.1)',
+    borderBottomColor: 'rgba(214, 4, 7, 0.1)',
   },
   headerContent: {
     flexDirection: 'row',
@@ -520,7 +541,7 @@ const styles = StyleSheet.create({
   brandName: {
     fontSize: moderateScale(20),
     fontWeight: '800',
-    color: '#f91f94',
+    color: '#d60407',
   },
   locationContainer: {
     flexDirection: 'row',
@@ -562,7 +583,7 @@ const styles = StyleSheet.create({
   langText: {
     fontSize: moderateScale(12),
     fontWeight: '700',
-    color: '#f91f94',
+    color: '#d60407',
     textTransform: 'uppercase',
   },
   notificationDot: {
@@ -572,7 +593,7 @@ const styles = StyleSheet.create({
     width: moderateScale(8),
     height: moderateScale(8),
     borderRadius: moderateScale(4),
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
@@ -618,12 +639,12 @@ const styles = StyleSheet.create({
     width: moderateScale(56),
     height: moderateScale(56),
     borderRadius: moderateScale(28),
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({
       ios: {
-        shadowColor: '#f91f94',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -651,7 +672,7 @@ const styles = StyleSheet.create({
   },
   bannerContent: {},
   offerBadge: {
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     paddingHorizontal: scale(12),
     paddingVertical: verticalScale(4),
     borderRadius: moderateScale(20),
@@ -697,7 +718,7 @@ const styles = StyleSheet.create({
     }),
   },
   shopNowText: {
-    color: '#f91f94',
+    color: '#d60407',
     fontSize: moderateScale(14),
     fontWeight: '700',
   },
@@ -719,7 +740,7 @@ const styles = StyleSheet.create({
     width: moderateScale(8),
     height: moderateScale(8),
     borderRadius: moderateScale(4),
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
   },
   sectionTitle: {
     fontSize: moderateScale(20),
@@ -729,7 +750,7 @@ const styles = StyleSheet.create({
   seeAllText: {
     fontSize: moderateScale(12),
     fontWeight: '700',
-    color: '#f91f94',
+    color: '#d60407',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -759,6 +780,12 @@ const styles = StyleSheet.create({
     fontSize: moderateScale(12),
     fontWeight: '800',
     lineHeight: moderateScale(16),
+  },
+  quickActionSubtext: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: moderateScale(10),
+    fontWeight: '600',
+    marginTop: 2,
   },
   categoriesGrid: {
     flexDirection: 'row',
@@ -835,7 +862,7 @@ const styles = StyleSheet.create({
     marginTop: verticalScale(2),
   },
   navLabelActive: {
-    color: '#f91f94',
+    color: '#d60407',
   },
   centralButtonContainer: {
     alignItems: 'center',
@@ -845,14 +872,14 @@ const styles = StyleSheet.create({
     width: moderateScale(72),
     height: moderateScale(72),
     borderRadius: moderateScale(36),
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 4,
-    borderColor: '#FFF5F7',
+    borderColor: '#fafafa',
     ...Platform.select({
       ios: {
-        shadowColor: '#f91f94',
+        shadowColor: '#d60407',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4,
         shadowRadius: 12,
@@ -865,14 +892,14 @@ const styles = StyleSheet.create({
   centralButtonLabel: {
     fontSize: moderateScale(10),
     fontWeight: '700',
-    color: '#f91f94',
+    color: '#d60407',
     textTransform: 'uppercase',
     marginTop: verticalScale(4),
     letterSpacing: 0.5,
   },
   // Drawer styles
   drawerOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     zIndex: 100,
   },
@@ -897,7 +924,7 @@ const styles = StyleSheet.create({
     }),
   },
   drawerHeader: {
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     paddingHorizontal: scale(24),
     paddingVertical: verticalScale(24),
     paddingTop: verticalScale(16),
@@ -933,9 +960,9 @@ const styles = StyleSheet.create({
     gap: scale(16),
   },
   drawerMenuItemActive: {
-    backgroundColor: 'rgba(249, 31, 148, 0.08)',
+    backgroundColor: 'rgba(214, 4, 7, 0.08)',
     borderRightWidth: 3,
-    borderRightColor: '#f91f94',
+    borderRightColor: '#d60407',
   },
   drawerMenuText: {
     fontSize: moderateScale(15),
@@ -944,11 +971,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   drawerMenuTextActive: {
-    color: '#f91f94',
+    color: '#d60407',
     fontWeight: '700',
   },
   newBadge: {
-    backgroundColor: '#f91f94',
+    backgroundColor: '#d60407',
     paddingHorizontal: scale(8),
     paddingVertical: verticalScale(2),
     borderRadius: moderateScale(10),
@@ -961,7 +988,7 @@ const styles = StyleSheet.create({
   },
   drawerFooter: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(249, 31, 148, 0.1)',
+    borderTopColor: 'rgba(214, 4, 7, 0.1)',
     paddingHorizontal: scale(24),
     paddingTop: verticalScale(16),
   },
@@ -974,6 +1001,6 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: moderateScale(15),
     fontWeight: '600',
-    color: '#f91f94',
+    color: '#d60407',
   },
 });
