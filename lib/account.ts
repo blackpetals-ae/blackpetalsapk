@@ -1,6 +1,7 @@
 // Shopify customer accounts, addresses, orders and cart/checkout (Storefront API).
 
 import { shopifyFetch, thumb } from './shopify';
+import { customerQuery } from './customerAuth';
 import type { CartItem } from './cart';
 
 // ---- Types -----------------------------------------------------------------
@@ -64,67 +65,37 @@ function throwUserErrors(errors: any[] | undefined) {
   if (errors && errors.length) throw new Error(errors[0].message ?? 'Something went wrong');
 }
 
-// ---- Auth ------------------------------------------------------------------
+// ---- Customer (Customer Account API, passwordless login) ---------------------
 
-export async function signInCustomer(email: string, password: string) {
-  const data = await shopifyFetch<any>(
-    `mutation($input: CustomerAccessTokenCreateInput!) {
-      customerAccessTokenCreate(input: $input) {
-        customerAccessToken { accessToken expiresAt }
-        customerUserErrors { code message }
-      }
-    }`,
-    { input: { email: email.trim(), password } },
-  );
-  const r = data.customerAccessTokenCreate;
-  if (!r.customerAccessToken) {
-    const code = r.customerUserErrors?.[0]?.code;
-    throw new Error(
-      code === 'UNIDENTIFIED_CUSTOMER' ? 'Incorrect email or password.' : r.customerUserErrors?.[0]?.message ?? 'Sign in failed',
-    );
-  }
-  return r.customerAccessToken.accessToken as string;
-}
+const CA_ADDRESS = `id firstName lastName phoneNumber address1 address2 city zoneCode territoryCode zip`;
 
-export async function signUpCustomer(input: {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  password: string;
-}) {
-  const data = await shopifyFetch<any>(
-    `mutation($input: CustomerCreateInput!) {
-      customerCreate(input: $input) {
-        customer { id }
-        customerUserErrors { code message }
-      }
-    }`,
-    { input: { ...input, email: input.email.trim(), acceptsMarketing: false } },
-  );
-  throwUserErrors(data.customerCreate.customerUserErrors);
-}
-
-export async function recoverPassword(email: string) {
-  const data = await shopifyFetch<any>(
-    `mutation($email: String!) {
-      customerRecover(email: $email) { customerUserErrors { message } }
-    }`,
-    { email: email.trim() },
-  );
-  throwUserErrors(data.customerRecover.customerUserErrors);
+function mapCaAddress(n: any): Address {
+  return {
+    id: n.id,
+    firstName: n.firstName ?? '',
+    lastName: n.lastName ?? '',
+    phone: n.phoneNumber ?? '',
+    address1: n.address1 ?? '',
+    address2: n.address2 ?? '',
+    city: n.city ?? '',
+    province: n.zoneCode ?? '',
+    zip: n.zip ?? '',
+    country: 'United Arab Emirates',
+  };
 }
 
 export async function getCustomer(token: string): Promise<Customer | null> {
-  const data = await shopifyFetch<any>(
-    `query($t: String!) {
-      customer(customerAccessToken: $t) {
-        id firstName lastName email phone
+  const data = await customerQuery<any>(
+    token,
+    `query {
+      customer {
+        id firstName lastName
+        emailAddress { emailAddress }
+        phoneNumber { phoneNumber }
         defaultAddress { id }
-        addresses(first: 20) { edges { node { ${ADDRESS_FIELDS} } } }
+        addresses(first: 20) { nodes { ${CA_ADDRESS} } }
       }
     }`,
-    { t: token },
   );
   const c = data.customer;
   if (!c) return null;
@@ -132,123 +103,124 @@ export async function getCustomer(token: string): Promise<Customer | null> {
     id: c.id,
     firstName: c.firstName ?? '',
     lastName: c.lastName ?? '',
-    email: c.email ?? '',
-    phone: c.phone ?? '',
+    email: c.emailAddress?.emailAddress ?? '',
+    phone: c.phoneNumber?.phoneNumber ?? '',
     defaultAddressId: c.defaultAddress?.id ?? null,
-    addresses: c.addresses.edges.map((e: any) => mapAddress(e.node)),
+    addresses: (c.addresses?.nodes ?? []).map(mapCaAddress),
   };
 }
 
 // ---- Addresses (stored on the Shopify customer, so they sync across devices) --
 
-function addressInput(a: Address) {
+function caAddressInput(a: Address) {
   return {
     firstName: a.firstName,
     lastName: a.lastName,
-    phone: a.phone,
+    phoneNumber: a.phone || undefined,
     address1: a.address1,
     address2: a.address2 || undefined,
     city: a.city,
-    province: a.province || undefined,
+    zoneCode: a.province || undefined,
     zip: a.zip || undefined,
-    country: a.country,
+    territoryCode: 'AE',
   };
 }
 
+function throwCaErrors(errors: any[] | undefined) {
+  if (errors && errors.length) throw new Error(errors[0].message ?? 'Something went wrong');
+}
+
 export async function saveAddress(token: string, a: Address, makeDefault = true): Promise<string> {
-  let id = a.id;
-  if (id) {
-    const d = await shopifyFetch<any>(
-      `mutation($t: String!, $id: ID!, $a: MailingAddressInput!) {
-        customerAddressUpdate(customerAccessToken: $t, id: $id, address: $a) {
+  if (a.id) {
+    const d = await customerQuery<any>(
+      token,
+      `mutation($id: ID!, $address: CustomerAddressInput!, $def: Boolean) {
+        customerAddressUpdate(addressId: $id, address: $address, defaultAddress: $def) {
           customerAddress { id }
-          customerUserErrors { message }
+          userErrors { message }
         }
       }`,
-      { t: token, id, a: addressInput(a) },
+      { id: a.id, address: caAddressInput(a), def: makeDefault },
     );
-    throwUserErrors(d.customerAddressUpdate.customerUserErrors);
-  } else {
-    const d = await shopifyFetch<any>(
-      `mutation($t: String!, $a: MailingAddressInput!) {
-        customerAddressCreate(customerAccessToken: $t, address: $a) {
-          customerAddress { id }
-          customerUserErrors { message }
-        }
-      }`,
-      { t: token, a: addressInput(a) },
-    );
-    throwUserErrors(d.customerAddressCreate.customerUserErrors);
-    id = d.customerAddressCreate.customerAddress.id;
+    throwCaErrors(d.customerAddressUpdate.userErrors);
+    return a.id;
   }
-  if (makeDefault && id) {
-    await shopifyFetch<any>(
-      `mutation($t: String!, $id: ID!) {
-        customerDefaultAddressUpdate(customerAccessToken: $t, addressId: $id) {
-          customerUserErrors { message }
-        }
-      }`,
-      { t: token, id },
-    );
-  }
-  return id as string;
+  const d = await customerQuery<any>(
+    token,
+    `mutation($address: CustomerAddressInput!, $def: Boolean) {
+      customerAddressCreate(address: $address, defaultAddress: $def) {
+        customerAddress { id }
+        userErrors { message }
+      }
+    }`,
+    { address: caAddressInput(a), def: makeDefault },
+  );
+  throwCaErrors(d.customerAddressCreate.userErrors);
+  return d.customerAddressCreate.customerAddress.id as string;
 }
 
 export async function deleteAddress(token: string, id: string) {
-  const d = await shopifyFetch<any>(
-    `mutation($t: String!, $id: ID!) {
-      customerAddressDelete(customerAccessToken: $t, id: $id) { userErrors { message } }
+  const d = await customerQuery<any>(
+    token,
+    `mutation($id: ID!) {
+      customerAddressDelete(addressId: $id) { deletedAddressId userErrors { message } }
     }`,
-    { t: token, id },
+    { id },
   );
-  throwUserErrors(d.customerAddressDelete.userErrors);
+  throwCaErrors(d.customerAddressDelete.userErrors);
 }
 
 // ---- Orders ----------------------------------------------------------------
 
 export async function getOrders(token: string): Promise<OrderSummary[]> {
-  const data = await shopifyFetch<any>(
-    `query($t: String!) {
-      customer(customerAccessToken: $t) {
+  const data = await customerQuery<any>(
+    token,
+    `query {
+      customer {
         orders(first: 50, sortKey: PROCESSED_AT, reverse: true) {
-          edges { node {
-            id name processedAt financialStatus fulfillmentStatus statusUrl
+          nodes {
+            id name processedAt financialStatus statusPageUrl
             totalPrice { amount currencyCode }
             customAttributes { key value }
             shippingAddress { address1 city }
-            lineItems(first: 10) { edges { node { title quantity variant { image { url } } } } }
-            successfulFulfillments { trackingCompany trackingInfo { number url } }
-          } }
+            lineItems(first: 10) { nodes { title quantity image { url } } }
+            fulfillments(first: 5) { nodes { status trackingInformation { company number url } } }
+          }
         }
       }
     }`,
-    { t: token },
   );
-  const edges = data.customer?.orders?.edges ?? [];
-  return edges.map(({ node: o }: any): OrderSummary => ({
-    id: o.id,
-    name: o.name,
-    processedAt: o.processedAt,
-    financialStatus: o.financialStatus ?? '',
-    fulfillmentStatus: o.fulfillmentStatus ?? '',
-    statusUrl: o.statusUrl,
-    total: parseFloat(o.totalPrice.amount),
-    currency: o.totalPrice.currencyCode,
-    attributes: Object.fromEntries((o.customAttributes ?? []).map((a: any) => [a.key, a.value])),
-    shippingAddress: [o.shippingAddress?.address1, o.shippingAddress?.city].filter(Boolean).join(', '),
-    items: o.lineItems.edges.map((e: any) => ({
-      title: e.node.title,
-      quantity: e.node.quantity,
-      image: e.node.variant?.image?.url ? thumb(e.node.variant.image.url, 200) : '',
-    })),
-    tracking: (o.successfulFulfillments ?? []).flatMap((f: any) =>
-      (f.trackingInfo ?? []).map((t: any) => ({
-        company: f.trackingCompany ?? '',
-        number: t.number ?? '',
-        url: t.url ?? '',
+  const nodes = data.customer?.orders?.nodes ?? [];
+  return nodes.map((o: any): OrderSummary => {
+    const fulfillments: any[] = o.fulfillments?.nodes ?? [];
+    const fulfillmentStatus = fulfillments.length
+      ? fulfillments.every(f => f.status === 'SUCCESS') ? 'FULFILLED' : 'IN_PROGRESS'
+      : 'UNFULFILLED';
+    return {
+      id: o.id,
+      name: o.name,
+      processedAt: o.processedAt,
+      financialStatus: o.financialStatus ?? '',
+      fulfillmentStatus,
+      statusUrl: o.statusPageUrl ?? '',
+      total: parseFloat(o.totalPrice.amount),
+      currency: o.totalPrice.currencyCode,
+      attributes: Object.fromEntries((o.customAttributes ?? []).map((a: any) => [a.key, a.value])),
+      shippingAddress: [o.shippingAddress?.address1, o.shippingAddress?.city].filter(Boolean).join(', '),
+      items: (o.lineItems?.nodes ?? []).map((n: any) => ({
+        title: n.title,
+        quantity: n.quantity,
+        image: n.image?.url ? thumb(n.image.url, 200) : '',
       })),
-    ),
-  }));
+      tracking: fulfillments.flatMap(f =>
+        (f.trackingInformation ?? []).map((t: any) => ({
+          company: t.company ?? '',
+          number: t.number ?? '',
+          url: t.url ?? '',
+        })),
+      ),
+    };
+  });
 }
 
 // ---- Cart / checkout --------------------------------------------------------
@@ -256,7 +228,7 @@ export async function getOrders(token: string): Promise<OrderSummary[]> {
 export type CheckoutInput = {
   items: CartItem[];
   discountCodes?: string[];
-  customerToken?: string;
+  customerEmail?: string;
   address?: Address;
   deliveryDate?: string;
   deliveryTime?: string;
@@ -306,7 +278,7 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
   }
 
   const buyerIdentity: any = { countryCode: 'AE' };
-  if (input.customerToken) buyerIdentity.customerAccessToken = input.customerToken;
+  if (input.customerEmail) buyerIdentity.email = input.customerEmail;
   if (input.address) {
     const a = input.address;
     buyerIdentity.deliveryAddressPreferences = [

@@ -1,26 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getItem, removeItem, setItem } from './storage';
-import {
-  getCustomer,
-  signInCustomer,
-  signUpCustomer,
-  type Customer,
-} from './account';
+import { getCustomer, type Customer } from './account';
+import { loginWithShopify, logoutFromShopify, refreshTokens, type Tokens } from './customerAuth';
 
-const TOKEN_KEY = 'bp_customer_token';
+const KEY = 'bp_customer_session';
 
 type AuthValue = {
-  ready: boolean; // finished restoring the saved session
-  token: string | null;
+  ready: boolean;
+  token: string | null; // Customer Account API access token
   customer: Customer | null;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (input: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone?: string;
-    password: string;
-  }) => Promise<void>;
+  signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -29,59 +18,59 @@ const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
+  const [tokens, setTokens] = useState<Tokens | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
+  const tokensRef = useRef<Tokens | null>(null);
 
-  const load = useCallback(async (t: string) => {
-    const c = await getCustomer(t);
+  const start = useCallback(async (t: Tokens) => {
+    const c = await getCustomer(t.accessToken);
     if (!c) throw new Error('Session expired');
-    setToken(t);
+    tokensRef.current = t;
+    setTokens(t);
     setCustomer(c);
+    await setItem(KEY, JSON.stringify(t));
   }, []);
 
   useEffect(() => {
     (async () => {
       try {
-        const saved = await getItem(TOKEN_KEY);
-        if (saved) await load(saved);
+        const raw = await getItem(KEY);
+        if (raw) {
+          let t: Tokens = JSON.parse(raw);
+          if (t.expiresAt < Date.now()) t = await refreshTokens(t.refreshToken);
+          await start(t);
+        }
       } catch {
-        await removeItem(TOKEN_KEY);
+        await removeItem(KEY);
       } finally {
         setReady(true);
       }
     })();
-  }, [load]);
+  }, [start]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const t = await signInCustomer(email, password);
-      await setItem(TOKEN_KEY, t);
-      await load(t);
-    },
-    [load],
-  );
-
-  const signUp = useCallback(
-    async (input: Parameters<AuthValue['signUp']>[0]) => {
-      await signUpCustomer(input);
-      await signIn(input.email, input.password);
-    },
-    [signIn],
-  );
+  const signIn = useCallback(async () => {
+    await start(await loginWithShopify());
+  }, [start]);
 
   const signOut = useCallback(async () => {
-    await removeItem(TOKEN_KEY);
-    setToken(null);
+    const idToken = tokensRef.current?.idToken ?? '';
+    await removeItem(KEY);
+    tokensRef.current = null;
+    setTokens(null);
     setCustomer(null);
+    await logoutFromShopify(idToken);
   }, []);
 
   const refresh = useCallback(async () => {
-    if (token) await load(token);
-  }, [token, load]);
+    let t = tokensRef.current;
+    if (!t) return;
+    if (t.expiresAt < Date.now()) t = await refreshTokens(t.refreshToken);
+    await start(t);
+  }, [start]);
 
   const value = useMemo(
-    () => ({ ready, token, customer, signIn, signUp, signOut, refresh }),
-    [ready, token, customer, signIn, signUp, signOut, refresh],
+    () => ({ ready, token: tokens?.accessToken ?? null, customer, signIn, signOut, refresh }),
+    [ready, tokens, customer, signIn, signOut, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

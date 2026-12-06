@@ -1,443 +1,172 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-  Platform,
-  StatusBar,
-  Switch,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useAuth } from '../lib/auth';
 import * as Updates from 'expo-updates';
+import { useAuth } from '../lib/auth';
+import { deleteAddress } from '../lib/account';
+import { APP_VERSION } from '../lib/changelog';
 
-const { width, height } = Dimensions.get('window');
-
-// Responsive scaling
-const guidelineBaseWidth = 375;
-const guidelineBaseHeight = 812;
-const scale = (size: number) => (width / guidelineBaseWidth) * size;
-const verticalScale = (size: number) => (height / guidelineBaseHeight) * size;
-const moderateScale = (size: number, factor = 0.5) =>
-  size + (scale(size) - size) * factor;
-
-// Light theme colors
-const colors = {
-  primary: '#d60407',
-  background: '#fafafa',
-  cardBg: '#FFFFFF',
-  text: '#1c0d15',
-  textSecondary: '#6b6b6b',
-  textMuted: '#6b7280',
-  border: 'rgba(236, 72, 153, 0.1)',
-  borderLight: 'rgba(236, 72, 153, 0.2)',
-};
-
-// Menu items
-const menuItems = [
-  { id: 'account', icon: 'person', label: 'Account Info', route: null },
-  { id: 'orders', icon: 'local-florist', label: 'My Orders', route: '/myorders' },
-];
+const primary = '#d60407';
+const text = '#1c0d15';
+const muted = '#6b7280';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { customer, signOut } = useAuth();
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const userProfile = {
-    name: customer ? `${customer.firstName} ${customer.lastName}`.trim() || customer.email : 'Guest',
-    email: customer?.email ?? 'Sign in to see your account',
-    addresses: customer?.addresses.length ?? 0,
+  const { customer, token, signOut, refresh } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() : '';
+  const initial = (name || customer?.email || '?').charAt(0).toUpperCase();
+
+  const removeAddress = (id?: string) => {
+    if (!id || !token) return;
+    Alert.alert('Delete address?', 'This removes it from your account.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteAddress(token, id);
+            await refresh();
+          } catch (e: any) {
+            Alert.alert('Could not delete', e.message ?? 'Try again');
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
   };
 
-  const handleGoBack = () => {
-    router.back();
-  };
-
-  const handleLogout = async () => {
+  const logout = async () => {
     await signOut();
     router.replace('/signin');
   };
 
-  const handleMenuPress = (route: string | null) => {
-    if (route) {
-      router.push(route as any);
-    }
-  };
+  const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => (
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.rowIcon}>
+        <MaterialIcons name={icon} size={22} color={primary} />
+      </View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {!!value && <Text style={{ color: muted, marginRight: 4 }}>{value}</Text>}
+      <MaterialIcons name="chevron-right" size={22} color="#cbd5e1" />
+    </TouchableOpacity>
+  );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        <View style={styles.headerSpacer} />
-        <Text style={styles.headerTitle}>My Profile</Text>
-        <TouchableOpacity style={styles.headerButton}>
-          <MaterialIcons name="edit" size={moderateScale(24)} color={colors.text} />
+    <View style={{ flex: 1, backgroundColor: '#fafafa' }}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}>
+          <MaterialIcons name="arrow-back" size={24} color={text} />
         </TouchableOpacity>
+        <Text style={styles.headerTitle}>My Account</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + verticalScale(100) }}
-      >
-        {/* Profile Header Section */}
-        <View style={styles.profileHeader}>
-          <View style={styles.avatarContainer}>
-            <View style={styles.avatar}>
-              <View style={styles.avatarImage}>
-                {/* Using a gradient placeholder since we can't load external images reliably */}
-                <MaterialIcons name="person" size={moderateScale(48)} color={colors.primary} />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        {customer ? (
+          <>
+            <View style={styles.hero}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{initial}</Text>
               </View>
+              <Text style={styles.name}>{name || 'Welcome'}</Text>
+              <Text style={styles.email}>{customer.email}</Text>
+              {!!customer.phone && <Text style={styles.email}>{customer.phone}</Text>}
+              <TouchableOpacity
+                onPress={() => Linking.openURL('https://blackpetals.ae/account')}
+                style={{ marginTop: 10 }}
+              >
+                <Text style={{ color: primary, fontWeight: '600' }}>Edit name / email on website</Text>
+              </TouchableOpacity>
             </View>
-            <View style={styles.verifiedBadge}>
-              <MaterialIcons name="verified" size={moderateScale(14)} color="#FFFFFF" />
+
+            <Text style={styles.section}>Orders</Text>
+            <View style={styles.card}>
+              <Row icon="local-florist" label="My orders" onPress={() => router.push('/myorders')} />
+              <Row icon="local-shipping" label="Track an order" onPress={() => router.push('/trackorder')} />
             </View>
-          </View>
-          <Text style={styles.userName}>{userProfile.name}</Text>
-          <View style={styles.membershipBadge}>
-            <MaterialIcons name="mail" size={moderateScale(16)} color={colors.primary} />
-            <Text style={styles.membershipText}>{userProfile.email}</Text>
-          </View>
-        </View>
 
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Saved addresses</Text>
-            <Text style={styles.statValue}>{userProfile.addresses}</Text>
+            <Text style={styles.section}>Saved addresses</Text>
+            <View style={styles.card}>
+              {customer.addresses.length === 0 && (
+                <Text style={{ color: muted, padding: 16 }}>
+                  No saved addresses yet. You can save one while checking out.
+                </Text>
+              )}
+              {customer.addresses.map(a => (
+                <View key={a.id} style={styles.addr}>
+                  <MaterialIcons name="place" size={22} color={primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: text, fontWeight: '600' }}>
+                      {`${a.firstName} ${a.lastName}`.trim()}
+                      {a.id === customer.defaultAddressId ? '  · Default' : ''}
+                    </Text>
+                    <Text style={{ color: muted, marginTop: 2 }}>
+                      {[a.address1, a.address2, a.city].filter(Boolean).join(', ')}
+                    </Text>
+                    {!!a.phone && <Text style={{ color: muted }}>{a.phone}</Text>}
+                  </View>
+                  <TouchableOpacity disabled={busy} onPress={() => removeAddress(a.id)} style={{ padding: 6 }}>
+                    <MaterialIcons name="delete-outline" size={22} color="#ef4444" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          <View style={styles.hero}>
+            <View style={styles.avatar}>
+              <MaterialIcons name="person" size={44} color={primary} />
+            </View>
+            <Text style={styles.name}>Guest</Text>
+            <Text style={styles.email}>Sign in to see your orders, tracking and saved addresses.</Text>
+            <TouchableOpacity style={styles.cta} onPress={() => router.push('/signin')}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Sign in / Create account</Text>
+            </TouchableOpacity>
           </View>
-        </View>
+        )}
 
-        <Text style={{ textAlign: 'center', color: colors.textMuted, fontSize: 12, marginBottom: 8 }}>
-          Version {Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded build'}
+        <Text style={styles.section}>About</Text>
+        <View style={styles.card}>
+          <Row icon="history" label="Update log" value={`v${APP_VERSION}`} onPress={() => router.push('/updatelog')} />
+          <Row icon="policy" label="Terms & privacy" onPress={() => Linking.openURL('https://blackpetals.ae/policies/privacy-policy')} />
+        </View>
+        <Text style={styles.build}>
+          Version {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}
         </Text>
 
-        {/* Menu List */}
-        <View style={styles.menuSection}>
-          <View style={styles.menuCard}>
-            {menuItems.map((item, index) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.menuItem,
-                  index < menuItems.length - 1 && styles.menuItemBorder,
-                ]}
-                onPress={() => handleMenuPress(item.route)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.menuIconContainer}>
-                  <MaterialIcons
-                    name={item.icon as any}
-                    size={moderateScale(24)}
-                    color={colors.primary}
-                  />
-                </View>
-                <Text style={styles.menuLabel}>{item.label}</Text>
-                <MaterialIcons
-                  name="chevron-right"
-                  size={moderateScale(24)}
-                  color="rgba(236, 72, 153, 0.3)"
-                />
-              </TouchableOpacity>
-            ))}
-
-            {/* Notifications with Toggle */}
-            <View style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <MaterialIcons
-                  name="notifications"
-                  size={moderateScale(24)}
-                  color={colors.primary}
-                />
-              </View>
-              <Text style={styles.menuLabel}>Notifications</Text>
-              <Switch
-                value={notificationsEnabled}
-                onValueChange={setNotificationsEnabled}
-                trackColor={{ false: '#d1d5db', true: colors.primary }}
-                thumbColor="#FFFFFF"
-                ios_backgroundColor="#d1d5db"
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Logout Button */}
-        <View style={styles.logoutSection}>
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogout}
-            activeOpacity={0.8}
-          >
-            <MaterialIcons name="logout" size={moderateScale(24)} color="#ef4444" />
-            <Text style={styles.logoutText}>Logout</Text>
+        {customer && (
+          <TouchableOpacity style={styles.logout} onPress={logout} activeOpacity={0.8}>
+            <MaterialIcons name="logout" size={22} color="#ef4444" />
+            <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 16 }}>Sign out</Text>
           </TouchableOpacity>
-        </View>
+        )}
       </ScrollView>
-
-      {/* Bottom Navigation */}
-      <View style={[styles.bottomNav, { paddingBottom: insets.bottom + verticalScale(8) }]}>
-        <TouchableOpacity style={styles.navItem} onPress={handleGoBack}>
-          <MaterialIcons name="home" size={moderateScale(24)} color={colors.textMuted} />
-          <Text style={styles.navLabel}>Shop</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.navItem} onPress={() => router.push('/category')}>
-          <MaterialIcons name="search" size={moderateScale(24)} color={colors.textMuted} />
-          <Text style={styles.navLabel}>Explore</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="favorite-border" size={moderateScale(24)} color={colors.textMuted} />
-          <Text style={styles.navLabel}>Favorites</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="person" size={moderateScale(24)} color={colors.primary} />
-          <Text style={[styles.navLabel, styles.navLabelActive]}>Profile</Text>
-        </TouchableOpacity>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: scale(16),
-    paddingVertical: verticalScale(12),
-    backgroundColor: 'rgba(255, 245, 247, 0.9)',
-  },
-  headerButton: {
-    width: moderateScale(48),
-    height: moderateScale(48),
-    borderRadius: moderateScale(24),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerSpacer: {
-    width: moderateScale(48),
-  },
-  headerTitle: {
-    fontSize: moderateScale(20),
-    fontWeight: '700',
-    color: colors.text,
-    flex: 1,
-    textAlign: 'center',
-  },
-  profileHeader: {
-    alignItems: 'center',
-    paddingVertical: verticalScale(24),
-  },
-  avatarContainer: {
-    position: 'relative',
-  },
-  avatar: {
-    width: moderateScale(128),
-    height: moderateScale(128),
-    borderRadius: moderateScale(64),
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
-  },
-  avatarImage: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(214, 4, 7, 0.1)',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: moderateScale(4),
-    right: moderateScale(4),
-    width: moderateScale(28),
-    height: moderateScale(28),
-    borderRadius: moderateScale(14),
-    backgroundColor: colors.primary,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userName: {
-    fontSize: moderateScale(28),
-    fontWeight: '700',
-    color: colors.text,
-    marginTop: verticalScale(16),
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-  },
-  membershipBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scale(6),
-    marginTop: verticalScale(8),
-    paddingHorizontal: scale(16),
-    paddingVertical: verticalScale(6),
-    backgroundColor: 'rgba(214, 4, 7, 0.1)',
-    borderRadius: moderateScale(20),
-    borderWidth: 1,
-    borderColor: 'rgba(214, 4, 7, 0.2)',
-  },
-  membershipText: {
-    fontSize: moderateScale(14),
-    fontWeight: '600',
-    color: colors.primary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: scale(16),
-    gap: scale(12),
-    marginVertical: verticalScale(16),
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(16),
-    padding: scale(16),
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  statLabel: {
-    fontSize: moderateScale(10),
-    fontWeight: '500',
-    color: 'rgba(214, 4, 7, 0.8)',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: verticalScale(4),
-  },
-  statValue: {
-    fontSize: moderateScale(24),
-    fontWeight: '700',
-    color: colors.text,
-  },
-  menuSection: {
-    paddingHorizontal: scale(16),
-    marginTop: verticalScale(8),
-  },
-  menuCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(16),
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: scale(16),
-    height: verticalScale(64),
-    gap: scale(16),
-  },
-  menuItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(236, 72, 153, 0.08)',
-  },
-  menuIconContainer: {
-    width: moderateScale(40),
-    height: moderateScale(40),
-    borderRadius: moderateScale(12),
-    backgroundColor: 'rgba(214, 4, 7, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuLabel: {
-    flex: 1,
-    fontSize: moderateScale(16),
-    fontWeight: '500',
-    color: colors.text,
-  },
-  logoutSection: {
-    paddingHorizontal: scale(16),
-    marginTop: verticalScale(32),
-    marginBottom: verticalScale(40),
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: scale(8),
-    paddingVertical: verticalScale(16),
-    backgroundColor: 'rgba(239, 68, 68, 0.05)',
-    borderRadius: moderateScale(16),
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.1)',
-  },
-  logoutText: {
-    fontSize: moderateScale(16),
-    fontWeight: '700',
-    color: '#ef4444',
-  },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingHorizontal: scale(24),
-    paddingTop: verticalScale(12),
-    justifyContent: 'space-around',
-  },
-  navItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: verticalScale(4),
-  },
-  navLabel: {
-    fontSize: moderateScale(10),
-    fontWeight: '500',
-    color: colors.textMuted,
-  },
-  navLabelActive: {
-    color: colors.primary,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingBottom: 8 },
+  headerTitle: { fontSize: 20, fontWeight: '700', color: text },
+  hero: { alignItems: 'center', paddingVertical: 24, paddingHorizontal: 24 },
+  avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(214,4,7,0.1)', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 36, fontWeight: '700', color: primary },
+  name: { fontSize: 24, fontWeight: '700', color: text, marginTop: 12 },
+  email: { color: muted, marginTop: 4, textAlign: 'center' },
+  cta: { backgroundColor: primary, paddingHorizontal: 24, paddingVertical: 14, borderRadius: 12, marginTop: 16 },
+  section: { marginHorizontal: 20, marginTop: 16, marginBottom: 8, color: muted, fontWeight: '700', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.8 },
+  card: { marginHorizontal: 16, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(236,72,153,0.1)', overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 58, gap: 14 },
+  rowIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(214,4,7,0.1)', alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { flex: 1, fontSize: 16, color: text, fontWeight: '500' },
+  addr: { flexDirection: 'row', gap: 12, padding: 16, alignItems: 'flex-start', borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  build: { textAlign: 'center', color: muted, fontSize: 12, marginTop: 12 },
+  logout: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', margin: 16, marginTop: 20, paddingVertical: 14, borderRadius: 14, backgroundColor: 'rgba(239,68,68,0.06)', borderWidth: 1, borderColor: 'rgba(239,68,68,0.15)' },
 });

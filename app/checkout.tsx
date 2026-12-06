@@ -127,7 +127,7 @@ export default function CheckoutScreen() {
       const cart = await createShopifyCart({
         items,
         discountCodes: discountCode ? [discountCode] : [],
-        customerToken: token,
+        customerEmail: customer?.email,
         address,
         deliveryDate: date,
         deliveryTime: slot,
