@@ -10,7 +10,10 @@ const SHOP_ID = '59208761402';
 const AUTH_BASE = `https://shopify.com/authentication/${SHOP_ID}`;
 export const CA_ENDPOINT = `https://shopify.com/${SHOP_ID}/account/customer/api/2025-07/graphql`;
 export const CLIENT_ID = process.env.EXPO_PUBLIC_SHOPIFY_CUSTOMER_CLIENT_ID ?? '';
-export const REDIRECT_URI = Linking.createURL('auth/callback');
+// Shopify only accepts https callbacks. That page bounces the browser back into the app
+// via the bloomify:// deep link, which is what the auth session waits for.
+export const REDIRECT_URI = 'https://blackpetals-auth.expo.app/callback';
+const APP_RETURN_URI = 'bloomify://auth/callback';
 
 export type Tokens = { accessToken: string; refreshToken: string; idToken: string; expiresAt: number };
 
@@ -62,7 +65,7 @@ export async function loginWithShopify(): Promise<Tokens> {
       code_challenge_method: 'S256',
     }).toString();
 
-  const result = await WebBrowser.openAuthSessionAsync(url, REDIRECT_URI);
+  const result = await WebBrowser.openAuthSessionAsync(url, APP_RETURN_URI);
   if (result.type !== 'success') throw new Error('cancelled');
   const q = Linking.parse(result.url).queryParams ?? {};
   if (q.error) throw new Error(String(q.error_description || q.error));
@@ -85,7 +88,7 @@ export async function logoutFromShopify(idToken: string) {
     await WebBrowser.openAuthSessionAsync(
       `${AUTH_BASE}/logout?` +
         new URLSearchParams({ id_token_hint: idToken, post_logout_redirect_uri: REDIRECT_URI }).toString(),
-      REDIRECT_URI,
+      APP_RETURN_URI,
     );
   } catch {}
 }
