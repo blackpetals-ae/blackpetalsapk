@@ -8,6 +8,8 @@ import { useEffect } from 'react';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { CartProvider } from '@/lib/cart';
 import { AuthProvider } from '@/lib/auth';
+import { AppConfigProvider } from '@/lib/appConfigContext';
+import { UpdateGate } from '@/components/update-gate';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -31,6 +33,7 @@ export default function RootLayout() {
   }, []);
 
   return (
+    <AppConfigProvider>
     <AuthProvider>
     <CartProvider>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
@@ -53,9 +56,11 @@ export default function RootLayout() {
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
+      <UpdateGate />
       <StatusBar style="auto" />
     </ThemeProvider>
     </CartProvider>
     </AuthProvider>
+    </AppConfigProvider>
   );
 }

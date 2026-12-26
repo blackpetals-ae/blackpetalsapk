@@ -317,57 +317,15 @@ export function formatPrice(price: number, currency: string): string {
   return `${currency} ${price.toFixed(2)}`;
 }
 
-// ---- App navigation config (which Shopify menus / collections drive what) ----
-
-// "Shop by Occasion" and "Seasonal Collections" mirror the grouped dropdowns on
-// the website. Each item is matched to its Shopify collection by handle; titles
-// and images come from Shopify, and items whose collection doesn't exist are skipped.
-export type CollectionGroupDef = { title: string; handles: string[] };
-
-export const OCCASION_GROUPS: CollectionGroupDef[] = [
-  { title: 'Romantic', handles: ['love', 'anniversary', 'valentines-special'] },
-  { title: 'Celebrations', handles: ['wedding', 'bridal-bouquet', 'birthday', 'celebration', 'congratulations'] },
-  {
-    title: 'Thoughtful Gestures',
-    handles: [
-      'thank-you', 'friendship', 'get-well-soon', 'corporate-flowers', 'i-am-sorry',
-      'sympathy-flowers', 'miss-you-collection', 'preserved-roses', 'housewarming-flowers',
-      'just-because',
-    ],
-  },
-  { title: 'Special People', handles: ['for-him', 'for-her', 'for-baby'] },
-];
-
-export const SEASONAL_GROUPS: CollectionGroupDef[] = [
-  {
-    title: 'Islamic Occasions',
-    handles: ['ramadan-bouquet', 'eid-al-fitr-collection', 'eid-al-adha-collection', 'hajj-collection', 'islamic-new-year'],
-  },
-  {
-    title: 'Special Days',
-    handles: ['emirati-womens-day', 'mothers-day', 'fathers-day', 'womens-day', 'teachers-day-collection', 'graduation-collection'],
-  },
-  {
-    title: 'Festive Collections',
-    handles: ['valentines-special', 'new-year-collection', 'uae-national-day', 'halloween', 'diwali', 'christmas'],
-  },
-];
-
-// Short display names for collections whose Shopify title is long / SEO-style.
-const NAME_OVERRIDES: Record<string, string> = {
-  'ramadan-bouquet': 'Ramadan Collection',
-  'eid-al-fitr-collection': 'Eid Al Fitr',
-  'eid-al-adha-collection': 'Eid Al Adha',
-  'new-year-collection': 'New Year Collection',
-  'teachers-day-collection': "Teacher's Day",
-  'graduation-collection': 'Graduation',
-  'miss-you-collection': 'Miss You',
-};
+// ---- Collection lists (which ones to show is set in lib/appControls.ts) ----
 
 export type CollectionGroup = { title: string; items: ShopifyCollection[] };
 
-export async function getCollectionGroups(type: 'occasions' | 'seasonal'): Promise<CollectionGroup[]> {
-  const defs = type === 'occasions' ? OCCASION_GROUPS : SEASONAL_GROUPS;
+/** Collections of each group, matched by handle. Ones that don't exist in Shopify are skipped. */
+export async function getCollectionGroups(
+  defs: { title: string; handles: string[] }[],
+  nameOverrides: Record<string, string>,
+): Promise<CollectionGroup[]> {
   const all = await getCollections();
   const byHandle = new Map(all.map(c => [c.handle, c]));
   return defs
@@ -376,26 +334,23 @@ export async function getCollectionGroups(type: 'occasions' | 'seasonal'): Promi
       items: g.handles
         .map(h => byHandle.get(h))
         .filter((c): c is ShopifyCollection => !!c)
-        .map(c => ({ ...c, name: NAME_OVERRIDES[c.handle] ?? c.name })),
+        .map(c => ({ ...c, name: nameOverrides[c.handle] ?? c.name })),
     }))
     .filter(g => g.items.length > 0);
 }
 
-// Collections shown as tabs next to "All" on the Categories screen (in order).
-export const CATEGORY_COLLECTION_HANDLES = [
-  '100-roses', '500-roses', 'preserved-roses', 'lily-bouquets',
-  'sunflower-bouquets', 'tulip-bouquets', 'hydrangea-bouquets',
-  'luxury-bouquet', 'balloons', 'plants',
-];
-
-export async function getCategoryTabs(): Promise<{ handle: string; name: string }[]> {
+/** Collections shown as tabs next to "All" on the Categories screen, in order. */
+export async function getCategoryTabs(
+  handles: string[],
+  nameOverrides: Record<string, string>,
+): Promise<{ handle: string; name: string }[]> {
   const all = await getCollections();
-  return CATEGORY_COLLECTION_HANDLES
+  return handles
     .map(h => all.find(c => c.handle === h))
     .filter((c): c is ShopifyCollection => !!c)
     .map(c => ({
       handle: c.handle,
       // "Lily Bouquets" -> "Lily", "100 Roses Bouquets" -> "100 Roses"
-      name: c.name.replace(/\s+bouquets?$/i, ''),
+      name: nameOverrides[c.handle] ?? c.name.replace(/\s+bouquets?$/i, ''),
     }));
 }

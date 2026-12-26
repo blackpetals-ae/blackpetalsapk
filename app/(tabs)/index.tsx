@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   Dimensions,
   Platform,
-  ImageBackground,
+  ActivityIndicator,
   StatusBar,
   Animated,
   Modal,
@@ -16,25 +16,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { HomeSections } from '../../components/home/HomeSections';
+import { iconName } from '../../components/home/icon-name';
+import type { MenuItem } from '../../lib/appControls';
+import { useAppConfig } from '../../lib/appConfigContext';
+import type { AppLink } from '../../lib/homeLayout';
+import { openLink } from '../../lib/links';
 import { getCollections, type ShopifyCollection } from '../../lib/shopify';
 
-// Menu items for drawer
-const menuItems = [
-  { id: 'home', icon: 'home', label: 'Home', route: null },
-  { id: 'occasion', icon: 'celebration', label: 'Shop by Occasion', route: '/collections?type=occasions' },
-  { id: 'seasonal', icon: 'ac-unit', label: 'Seasonal Collections', route: '/collections?type=seasonal' },
-  { id: 'categories', icon: 'category', label: 'Categories', route: '/category' },
-  { id: 'cart', icon: 'shopping-cart', label: 'My Cart', route: '/cart' },
-  { id: 'deals', icon: 'local-offer', label: 'Flash Deals', route: null },
-  { id: 'orders', icon: 'receipt-long', label: 'My Orders', route: '/myorders' },
-  { id: 'trackorder', icon: 'local-shipping', label: 'Track my Order', route: '/trackorder' },
-  { id: 'receipt', icon: 'receipt', label: 'Order Receipt', route: '/orderreceipt' },
-  { id: 'wishlist', icon: 'favorite-border', label: 'Wishlist', route: null },
-  { id: 'settings', icon: 'settings', label: 'Settings', route: null },
-  { id: 'help', icon: 'help-outline', label: 'Help & Support', route: null },
-];
 
 const { width, height } = Dimensions.get('window');
 
@@ -55,72 +45,9 @@ const colors = {
   textSecondary: '#6b6b6b',
 };
 
-// Quick action items
-const quickActions = [
-  {
-    icon: 'auto-awesome',
-    label: 'Custom Bouquet',
-    subtitle: 'Coming soon...',
-    gradient: ['#d60407', '#ef4a4c'] as const,
-    shadowColor: '#d60407',
-    route: null,
-  },
-  {
-    icon: 'local-shipping',
-    label: 'Same Day Delivery',
-    gradient: ['#7e22ce', '#c084fc'] as const,
-    shadowColor: '#7e22ce',
-    route: null,
-  },
-  {
-    icon: 'percent',
-    label: 'Flash Deals',
-    gradient: ['#ea580c', '#fb923c'] as const,
-    shadowColor: '#ea580c',
-    route: null,
-  },
-  {
-    icon: 'event',
-    label: 'By Occasion',
-    gradient: ['#16a34a', '#4ade80'] as const,
-    shadowColor: '#16a34a',
-    route: '/collections?type=occasions',
-  },
-  {
-    icon: 'ac-unit',
-    label: 'Seasonal',
-    gradient: ['#0284c7', '#38bdf8'] as const,
-    shadowColor: '#0284c7',
-    route: '/collections?type=seasonal',
-  },
-];
-
-// Fallback category items (shown while live collections load or if the API fails)
-const fallbackCategories = [
-  {
-    name: 'Roses',
-    items: '120+ Items',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA2BEnO0vCg5twhOAmP0ypFsAihbQu0IJtRd5DNnkHPKAj99lkdTDjwzkhPvOUjTs_JkPys6DXxBHdqGI6uBkRk5eSjfkHl9hyjBRvVohkqyOaGsnMbe40B80Vw8lO0Ul64Zje78E5nkV87mBU75MRduu7klreQjBF7ICASWIo_FNN2YL_H2VlhCVBwDK0PAzy3hD7esG3fevOsdLXTmnv8E_baa5yCgQiG9H9nacrQYVtmTS_kn9yt_SIxOYUXd5qq3iVdhGY7zOU',
-  },
-  {
-    name: 'Lilies',
-    items: '85+ Items',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC3EdKQkennaXNox_PkTvbO6II9ftfGj7U0N9UERhHw0njzYvzYnGKKWYD2hGoXQ3iVfgZeKrKWwdTAMyMqKrdtk4x6F5umx8oC18Akg-ow2Nh0PwVe3r81b6DYQhcq3ELsH8uZHw31SxswHufA4_WgFMd3r1XXNRI5nFwm1SSztWWqCjbbBq6KnKlOOhjL2MaKkDMq53Sao-Kv73Ezl-uggzNk_3Zs5zAjHEMNUgds0nRDg4BfOyp4UtJ4UKxFJosYZtQmtZGjM_o',
-  },
-  {
-    name: 'Sunflowers',
-    items: '42+ Items',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDCDb7IO16p4Vio5uWs2Iy6JOqfENHRFaUJFVwiHczi5LC0BmCnBNJc-aqPxNGWeTkD0ly2aQzAARgmmjs9AGKzqQwjvah3Whr2l9oRhdJaQlP_QxdPWwNqJ70PC3nz0HR7FQzgfMkWmJWZdr4z454_Q_5Cwh5HJU4--VEBjVpfWEh36zVeuqOdwZlviEd80QmcO4frHnjJ_wKMk-riTiF6aVR0Ido35GRQMzAE_fRUULpim75wVx7Ea8ruw518y6DF5ypLIit8yvE',
-  },
-  {
-    name: 'Tulips',
-    items: '64+ Items',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4N6jBi3nIhMjEsxn9cUwi4KItI7E6G2j_kK5WHEID30aeJZ13lhxACkLtjn78lQMRKRt6qnVfwWkYZ5UXOEMCSXx8elSBzYpKNXNyQjzTPd5a2XlRxxun3rV572LoZN2ioo6dbQThV1k1HlVzo_7Ucr7oqqKcqi8MsXHAaRpG0oP2xy3oIai7tzlMhGqL9BttmLrxpQ9In4Ub5-WB3EoVYljD3wszAvV0giaryPzevE3TPQ8RYX2M5KGVbyX0zTAetR5eaUtHAgs',
-  },
-];
-
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { config, ready } = useAppConfig();
   const [activeTab, setActiveTab] = useState('home');
   const [searchText, setSearchText] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -133,7 +60,7 @@ export default function HomeScreen() {
         if (mounted && data.length) setCollections(data);
       })
       .catch(err => {
-        // Keep the fallback categories on failure.
+        // The category grid then shows its fallback pictures.
         console.warn('[shopify] getCollections failed:', String(err));
       });
     return () => {
@@ -141,11 +68,13 @@ export default function HomeScreen() {
     };
   }, []);
 
-  // Use live Shopify collections when available, otherwise the fallback list.
-  const categories =
-    collections.length > 0
-      ? collections.map(c => ({ name: c.name, items: c.items, image: c.image, handle: c.handle }))
-      : fallbackCategories.map(c => ({ ...c, handle: undefined as string | undefined }));
+  const titleOf = (handle: string) =>
+    config.collections.nameOverrides[handle] ??
+    collections.find(c => c.handle === handle)?.name ??
+    // "new-year-collection" -> "New Year Collection"
+    handle.replace(/-/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+  const open = (link: AppLink) => openLink(link, config.support, titleOf);
+
   const drawerAnim = useRef(new Animated.Value(-width * 0.8)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
@@ -180,11 +109,10 @@ export default function HomeScreen() {
     ]).start(() => setDrawerOpen(false));
   };
 
-  const handleMenuPress = (item: typeof menuItems[0]) => {
+  const handleMenuPress = (item: MenuItem) => {
     closeDrawer();
-    if (item.route) {
-      setTimeout(() => router.push(item.route as any), 300);
-    }
+    // "Home" only closes the menu: this is the home screen.
+    if (item.id !== 'home' && item.link.type !== 'none') setTimeout(() => open(item.link), 300);
   };
 
   return (
@@ -213,13 +141,13 @@ export default function HomeScreen() {
               <View style={styles.drawerLogoContainer}>
                 <MaterialIcons name="local-florist" size={moderateScale(32)} color="#FFFFFF" />
               </View>
-              <Text style={styles.drawerBrandName}>Black Petals Flowers</Text>
-              <Text style={styles.drawerTagline}>Fresh Flowers Delivered</Text>
+              <Text style={styles.drawerBrandName}>{config.brand.appName}</Text>
+              {!!config.brand.drawerTagline && <Text style={styles.drawerTagline}>{config.brand.drawerTagline}</Text>}
             </View>
 
             {/* Menu Items */}
             <ScrollView style={styles.drawerContent} showsVerticalScrollIndicator={false}>
-              {menuItems.map((item) => (
+              {config.menu.filter(item => item.enabled).map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={[
@@ -229,7 +157,7 @@ export default function HomeScreen() {
                   onPress={() => handleMenuPress(item)}
                 >
                   <MaterialIcons
-                    name={item.icon as any}
+                    name={iconName(item.icon)}
                     size={moderateScale(24)}
                     color={item.id === 'home' ? colors.primary : colors.text}
                   />
@@ -241,9 +169,9 @@ export default function HomeScreen() {
                   >
                     {item.label}
                   </Text>
-                  {item.id === 'occasion' && (
+                  {!!item.badge && (
                     <View style={styles.newBadge}>
-                      <Text style={styles.newBadgeText}>NEW</Text>
+                      <Text style={styles.newBadgeText}>{item.badge}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -269,11 +197,13 @@ export default function HomeScreen() {
               <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
             </TouchableOpacity>
             <View style={styles.brandContainer}>
-              <Text style={styles.brandName}>Black Petals Flowers</Text>
-              <View style={styles.locationContainer}>
-                <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
-                <Text style={styles.locationText}>Dubai, UAE</Text>
-              </View>
+              <Text style={styles.brandName}>{config.brand.appName}</Text>
+              {!!config.brand.headerLocation && (
+                <View style={styles.locationContainer}>
+                  <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
+                  <Text style={styles.locationText}>{config.brand.headerLocation}</Text>
+                </View>
+              )}
             </View>
           </View>
           <View style={styles.headerRight}>
@@ -320,123 +250,11 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Promotional Banner */}
-        <View style={styles.bannerContainer}>
-          <ImageBackground
-            source={{
-              uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAwIJ8ayTBFr4UjgfZSH7KRPddwSPfYsQHjVvFD5UlQaLxgN8-1lMy7KCadMojySEfJvgPWzibR_4tAfXASf3_QJplLBokHrKvc6cffBzA9Yza4EXAJpuSg5OboAS5ar13HYp5BxOft5G6Nyz8drPs9Vb79JGX1cr6y-mQGSrfD_FFNbiN9BNxkskP3bxOxVKdU0sRwKDVkl1yjLAesa7WfU2cCyFyRifbVtHhvE4FQsS0OUr0U6ArNgld9m30igVPwRjCkp8Dbj_Y',
-            }}
-            style={styles.banner}
-            imageStyle={styles.bannerImage}
-          >
-            <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.7)']}
-              style={styles.bannerGradient}
-            >
-              <View style={styles.bannerContent}>
-                <View style={styles.offerBadge}>
-                  <Text style={styles.offerBadgeText}>Limited Offer</Text>
-                </View>
-                <Text style={styles.bannerTitle}>New Year Special</Text>
-                <Text style={styles.bannerSubtitle}>Start 2027 with fresh flowers</Text>
-                <TouchableOpacity
-                  style={styles.shopNowButton}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/category',
-                      params: { handle: 'new-year-collection', name: 'New Year Collection' },
-                    })
-                  }
-                >
-                  <Text style={styles.shopNowText}>Shop Now</Text>
-                </TouchableOpacity>
-              </View>
-            </LinearGradient>
-          </ImageBackground>
-        </View>
-
-        {/* Quick Actions Section */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleContainer}>
-              <View style={styles.sectionDot} />
-              <Text style={styles.sectionTitle}>Quick Actions</Text>
-            </View>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickActionsContent}
-          >
-            {quickActions.map((action, index) => (
-              <TouchableOpacity
-                key={index}
-                activeOpacity={0.8}
-                onPress={() => action.route && router.push(action.route as any)}
-              >
-                <LinearGradient
-                  colors={action.gradient}
-                  style={[styles.quickActionCard, { shadowColor: action.shadowColor }]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                >
-                  <MaterialIcons name={action.icon as any} size={moderateScale(28)} color="#FFFFFF" />
-                  <View>
-                    <Text style={styles.quickActionText}>{action.label}</Text>
-                    {'subtitle' in action && !!action.subtitle && (
-                      <Text style={styles.quickActionSubtext}>{action.subtitle}</Text>
-                    )}
-                  </View>
-                </LinearGradient>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Categories Section */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleContainer}>
-              <View style={styles.sectionDot} />
-              <Text style={styles.sectionTitle}>Shop by Category</Text>
-            </View>
-            <TouchableOpacity onPress={() => router.push('/collections?type=all' as any)}>
-              <Text style={styles.seeAllText}>See All</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.categoriesGrid}>
-            {categories.map((category, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.categoryCard}
-                activeOpacity={0.9}
-                onPress={() =>
-                  router.push(
-                    category.handle
-                      ? { pathname: '/category', params: { handle: category.handle, name: category.name } }
-                      : '/category'
-                  )
-                }
-              >
-                <ImageBackground
-                  source={{ uri: category.image }}
-                  style={styles.categoryImage}
-                  imageStyle={styles.categoryImageStyle}
-                >
-                  <LinearGradient
-                    colors={['transparent', 'rgba(0,0,0,0.8)']}
-                    style={styles.categoryGradient}
-                  >
-                    <View style={styles.categoryContent}>
-                      <Text style={styles.categoryName}>{category.name}</Text>
-                      <Text style={styles.categoryItems}>{category.items}</Text>
-                    </View>
-                  </LinearGradient>
-                </ImageBackground>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+        {ready ? (
+          <HomeSections config={config} collections={collections} onOpen={open} />
+        ) : (
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: verticalScale(60) }} />
+        )}
       </ScrollView>
 
       {/* Bottom Navigation */}
@@ -661,174 +479,6 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
     }),
-  },
-  bannerContainer: {
-    marginBottom: verticalScale(24),
-    borderRadius: moderateScale(16),
-    overflow: 'hidden',
-  },
-  banner: {
-    height: verticalScale(220),
-  },
-  bannerImage: {
-    borderRadius: moderateScale(16),
-  },
-  bannerGradient: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: scale(20),
-  },
-  bannerContent: {},
-  offerBadge: {
-    backgroundColor: '#d60407',
-    paddingHorizontal: scale(12),
-    paddingVertical: verticalScale(4),
-    borderRadius: moderateScale(20),
-    alignSelf: 'flex-start',
-    marginBottom: verticalScale(8),
-  },
-  offerBadgeText: {
-    color: '#FFFFFF',
-    fontSize: moderateScale(10),
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  bannerTitle: {
-    color: '#FFFFFF',
-    fontSize: moderateScale(28),
-    fontWeight: '800',
-    fontStyle: 'italic',
-    marginBottom: verticalScale(4),
-  },
-  bannerSubtitle: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: moderateScale(18),
-    fontWeight: '500',
-    marginBottom: verticalScale(12),
-  },
-  shopNowButton: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: scale(24),
-    paddingVertical: verticalScale(10),
-    borderRadius: moderateScale(20),
-    alignSelf: 'flex-start',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  shopNowText: {
-    color: '#d60407',
-    fontSize: moderateScale(14),
-    fontWeight: '700',
-  },
-  sectionContainer: {
-    marginBottom: verticalScale(24),
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: verticalScale(16),
-  },
-  sectionTitleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scale(8),
-  },
-  sectionDot: {
-    width: moderateScale(8),
-    height: moderateScale(8),
-    borderRadius: moderateScale(4),
-    backgroundColor: '#d60407',
-  },
-  sectionTitle: {
-    fontSize: moderateScale(20),
-    fontWeight: '800',
-    color: '#1c0d15',
-  },
-  seeAllText: {
-    fontSize: moderateScale(12),
-    fontWeight: '700',
-    color: '#d60407',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  quickActionsContent: {
-    paddingRight: scale(16),
-    gap: scale(12),
-  },
-  quickActionCard: {
-    width: moderateScale(120),
-    height: moderateScale(120),
-    borderRadius: moderateScale(16),
-    padding: scale(16),
-    justifyContent: 'space-between',
-    ...Platform.select({
-      ios: {
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  quickActionText: {
-    color: '#FFFFFF',
-    fontSize: moderateScale(12),
-    fontWeight: '800',
-    lineHeight: moderateScale(16),
-  },
-  quickActionSubtext: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: moderateScale(10),
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  categoriesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: scale(12),
-  },
-  categoryCard: {
-    width: (width - scale(32) - scale(12)) / 2 - 1,
-    aspectRatio: 4 / 5,
-    borderRadius: moderateScale(16),
-    overflow: 'hidden',
-  },
-  categoryImage: {
-    flex: 1,
-  },
-  categoryImageStyle: {
-    borderRadius: moderateScale(16),
-  },
-  categoryGradient: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: scale(16),
-  },
-  categoryContent: {},
-  categoryName: {
-    color: '#FFFFFF',
-    fontSize: moderateScale(18),
-    fontWeight: '700',
-  },
-  categoryItems: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: moderateScale(10),
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
   },
   bottomNav: {
     position: 'absolute',

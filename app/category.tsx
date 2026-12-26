@@ -25,6 +25,7 @@ import {
   type ShopifyProduct,
 } from '../lib/shopify';
 import { useCart } from '../lib/cart';
+import { useAppConfig } from '../lib/appConfigContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -66,10 +67,11 @@ export default function CategoryScreen() {
 
   // Tabs (All + Shopify collections) are only used when no specific collection was opened.
   const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
+  const { categoryTabs, nameOverrides } = useAppConfig().config.collections;
   useEffect(() => {
     if (handle) return;
     let mounted = true;
-    getCategoryTabs()
+    getCategoryTabs(categoryTabs, nameOverrides)
       .then(list => {
         if (mounted) setTabs([{ id: 'all', name: 'All' }, ...list.map(t => ({ id: t.handle, name: t.name }))]);
       })
@@ -77,7 +79,7 @@ export default function CategoryScreen() {
     return () => {
       mounted = false;
     };
-  }, [handle]);
+  }, [handle, categoryTabs, nameOverrides]);
 
   // Which collection to load: the one we were opened with, else the active tab (null = all products).
   const collectionHandle = handle ?? (activeTab === 'all' ? null : activeTab);

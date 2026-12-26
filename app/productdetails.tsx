@@ -23,7 +23,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
-import { MESSAGE_MAX } from '../lib/delivery';
+import { useAppConfig } from '../lib/appConfigContext';
 import { formatPrice, getProductDetails, type ProductMedia } from '../lib/shopify';
 
 const { width, height } = Dimensions.get('window');
@@ -75,17 +75,23 @@ export default function ProductDetailsScreen() {
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [personalMessage, setPersonalMessage] = useState('');
   const { addItem } = useCart();
+  const settings = useAppConfig().config.product;
+  const { addOnsEnabled, addOnsCollection } = settings;
   const [addOns, setAddOns] = useState<AddOnDef[]>([]);
 
   useEffect(() => {
+    if (!addOnsEnabled) return;
     let mounted = true;
-    getAddOns()
+    getAddOns(addOnsCollection)
       .then(list => mounted && setAddOns(list))
       .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [addOnsEnabled, addOnsCollection]);
+
+  // Settings can arrive after a choice was made, so only what is still on offer counts.
+  const chosenAddOns = addOnsEnabled ? addOns.filter(a => selectedAddOns.includes(a.id)) : [];
 
   const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
   useEffect(() => {
@@ -148,21 +154,15 @@ export default function ProductDetailsScreen() {
       price: product.price,
       currency: product.currency,
       size: '',
-      addOns: selectedAddOns.map((id) => {
-        const a = addOns.find((x) => x.id === id)!;
-        return { id: a.id, variantId: a.variantId, name: a.name, price: a.price };
-      }),
-      message: personalMessage.trim() || undefined,
+      addOns: chosenAddOns.map(a => ({ id: a.id, variantId: a.variantId, name: a.name, price: a.price })),
+      message: (settings.messageEnabled && personalMessage.trim()) || undefined,
       quantity: 1,
     });
     router.push('/cart');
   };
 
   // Calculate total price
-  const addOnsTotal = selectedAddOns.reduce((total, id) => {
-    const addOn = addOns.find(a => a.id === id);
-    return total + (addOn?.price || 0);
-  }, 0);
+  const addOnsTotal = chosenAddOns.reduce((total, a) => total + a.price, 0);
   const totalPrice = product.price + addOnsTotal;
 
   return (
@@ -250,19 +250,22 @@ export default function ProductDetailsScreen() {
           <View style={styles.headerRow}>
             <View style={styles.titleContainer}>
               <Text style={styles.productName}>{product.name}</Text>
-              <View style={styles.ratingRow}>
-                <MaterialIcons name="star" size={moderateScale(16)} color={colors.primary} />
-                <Text style={styles.ratingText}>{product.rating}</Text>
-                <Text style={styles.reviewsText}>({product.reviews} Reviews)</Text>
-              </View>
+              {settings.showRating && (
+                <View style={styles.ratingRow}>
+                  <MaterialIcons name="star" size={moderateScale(16)} color={colors.primary} />
+                  <Text style={styles.ratingText}>{product.rating}</Text>
+                  <Text style={styles.reviewsText}>({product.reviews} Reviews)</Text>
+                </View>
+              )}
             </View>
             <View style={styles.priceContainer}>
               <Text style={styles.priceText}>
                 {hasPrice ? formatPrice(totalPrice, product.currency) : 'Price unavailable'}
               </Text>
-              {deliveryFee !== null && (
+              {/* The label is only a promise the shop keeps, so a real fee is always shown as such. */}
+              {deliveryFee !== null && !!settings.shippingLabel && (
                 <Text style={styles.shippingText}>
-                  {deliveryFee === 0 ? 'FREE DELIVERY' : `+ ${formatPrice(deliveryFee, product.currency)} DELIVERY`}
+                  {deliveryFee === 0 ? settings.shippingLabel : `+ ${formatPrice(deliveryFee, product.currency)} DELIVERY`}
                 </Text>
               )}
             </View>
@@ -272,62 +275,66 @@ export default function ProductDetailsScreen() {
           <Text style={styles.description}>{fullDescription || product.description}</Text>
 
           {/* Add-ons Section */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>ADD-ONS</Text>
-              <TouchableOpacity>
-                <Text style={styles.viewAllText}>View All</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.addOnsContainer}
-            >
-              {addOns.map((addOn) => (
-                <TouchableOpacity
-                  key={addOn.id}
-                  style={[
-                    styles.addOnCard,
-                    selectedAddOns.includes(addOn.id) && styles.addOnCardActive,
-                  ]}
-                  onPress={() => toggleAddOn(addOn.id)}
-                >
-                  <View style={styles.addOnImageContainer}>
-                    <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
-                  </View>
-                  <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
-                  <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, addOn.currency)}</Text>
+          {addOnsEnabled && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>{settings.addOnsTitle}</Text>
+                <TouchableOpacity>
+                  <Text style={styles.viewAllText}>View All</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.addOnsContainer}
+              >
+                {addOns.map((addOn) => (
                   <TouchableOpacity
-                    style={styles.addOnButton}
+                    key={addOn.id}
+                    style={[
+                      styles.addOnCard,
+                      selectedAddOns.includes(addOn.id) && styles.addOnCardActive,
+                    ]}
                     onPress={() => toggleAddOn(addOn.id)}
                   >
-                    <MaterialIcons
-                      name={selectedAddOns.includes(addOn.id) ? 'check-circle' : 'add-circle'}
-                      size={moderateScale(24)}
-                      color={colors.primary}
-                    />
+                    <View style={styles.addOnImageContainer}>
+                      <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
+                    </View>
+                    <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
+                    <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, addOn.currency)}</Text>
+                    <TouchableOpacity
+                      style={styles.addOnButton}
+                      onPress={() => toggleAddOn(addOn.id)}
+                    >
+                      <MaterialIcons
+                        name={selectedAddOns.includes(addOn.id) ? 'check-circle' : 'add-circle'}
+                        size={moderateScale(24)}
+                        color={colors.primary}
+                      />
+                    </TouchableOpacity>
                   </TouchableOpacity>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
           {/* Personal Message */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>PERSONAL MESSAGE</Text>
-            <TextInput
-              style={styles.messageInput}
-              placeholder="Type your message here..."
-              placeholderTextColor="#9ca3af"
-              value={personalMessage}
-              maxLength={MESSAGE_MAX}
-              onChangeText={setPersonalMessage}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
-          </View>
+          {settings.messageEnabled && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>PERSONAL MESSAGE</Text>
+              <TextInput
+                style={styles.messageInput}
+                placeholder="Type your message here..."
+                placeholderTextColor="#9ca3af"
+                value={personalMessage}
+                maxLength={settings.messageMaxLength}
+                onChangeText={setPersonalMessage}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
 

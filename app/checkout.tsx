@@ -16,7 +16,9 @@ import { useCart } from '../lib/cart';
 import { useAuth } from '../lib/auth';
 import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address } from '../lib/account';
-import { EMIRATES, PICKUP_SHOPS, deliveryDays, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
+import type { AppConfig } from '../lib/appConfig';
+import { useAppConfig } from '../lib/appConfigContext';
+import { deliveryDays, emirateCode, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
 import { findNewOrder, getPendingPayment, openPaymentPage, setPendingPayment, type PendingPayment } from '../lib/payment';
 
 const colors = {
@@ -45,22 +47,29 @@ export default function CheckoutScreen() {
   const { items, subtotal, currency, discountCode, clear, lineTotal } = useCart();
   const { token, customer, refresh, getToken } = useAuth();
 
-  const [type, setType] = useState<DeliveryType>('Delivery');
+  const { config, refresh: refreshConfig } = useAppConfig();
+  const { store, timeSlots, emirates, pickupShops } = config;
+
+  const [pickedType, setType] = useState<DeliveryType>('Delivery');
+  const type = config.pickupEnabled ? pickedType : 'Delivery';
   const [shop, setShop] = useState('');
   // Worked out on every render so slots that have passed disappear.
-  const days = deliveryDays(14);
+  const days = deliveryDays(store, timeSlots);
   const [pickedDate, setDate] = useState('');
   const [pickedSlot, setSlot] = useState('');
-  const date = days.some(d => d.value === pickedDate) ? pickedDate : days[0].value;
-  const slots = slotsFor(date);
+  const date = days.some(d => d.value === pickedDate) ? pickedDate : days[0]?.value ?? '';
+  const slots = date ? slotsFor(date, timeSlots) : [];
   const slot = slots.includes(pickedSlot) ? pickedSlot : '';
 
   const saved = customer?.addresses ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(customer?.defaultAddressId ?? saved[0]?.id ?? null);
   const [adding, setAdding] = useState(saved.length === 0);
-  const [form, setForm] = useState<Address>(
+  const [typed, setForm] = useState<Address>(
     emptyAddress(customer?.firstName ?? '', customer?.lastName ?? '', customer?.phone ?? ''),
   );
+  // The new address starts in Dubai, which the shop may have switched off.
+  const province = emirates.find(e => e === typed.province) ?? emirates[0];
+  const form: Address = province === typed.province ? typed : { ...typed, city: province, province };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [itemsTotal, setItemsTotal] = useState(subtotal);
@@ -92,6 +101,8 @@ export default function CheckoutScreen() {
   }, [items, discountCode, emirate]);
 
   const pickup = type === 'Pickup';
+  const pickedShop = pickupShops.find(p => p.name === shop);
+  const shopDetails = [pickedShop?.phone, pickedShop?.hours].filter(Boolean).join(' · ');
   const total = itemsTotal + (pickup ? 0 : fee ?? 0);
 
   const set = (k: keyof Address, v: string) => setForm(f => ({ ...f, [k]: v }));
@@ -128,10 +139,25 @@ export default function CheckoutScreen() {
     }
   };
 
-  const validate = (): string => {
+  // Checked against settings read just now, which can be newer than what is on screen.
+  const validate = (current: AppConfig): string => {
+    if (!current.store.ordersOpen) return current.store.closedMessage;
+    if (!days.length) return 'There are no dates to choose right now. Please check back soon.';
     if (!slot) return `Please choose a ${pickup ? 'pickup' : 'delivery'} time.`;
-    if (pickup) return shop ? '' : 'Please choose a shop to pick up from.';
-    if (!adding) return saved.some(a => a.id === selectedId) ? '' : 'Please choose a delivery address.';
+    const stillOpen =
+      deliveryDays(current.store, current.timeSlots).some(d => d.value === date) &&
+      slotsFor(date, current.timeSlots).includes(slot);
+    if (!stillOpen) return 'That time is no longer available. Please choose another.';
+    if (pickup) {
+      if (!current.pickupEnabled) return 'Pickup is not available right now. Please choose delivery.';
+      return shop ? '' : 'Please choose a shop to pick up from.';
+    }
+    const address = adding ? form : saved.find(a => a.id === selectedId);
+    if (!address) return 'Please choose a delivery address.';
+    const code = emirateCode(address.province);
+    if (code && !current.emirates.some(e => emirateCode(e) === code))
+      return `We only deliver to ${current.emirates.join(', ')} right now. Please choose another address.`;
+    if (!adding) return '';
     if (!form.firstName.trim() || !form.phone.trim() || !form.address1.trim())
       return "Please enter the recipient's name, phone and address.";
     if (!normalizePhone(form.phone)) return 'Please check the phone number, for example 050 123 4567.';
@@ -139,12 +165,10 @@ export default function CheckoutScreen() {
   };
 
   const pay = async () => {
-    const problem = validate();
-    if (problem) {
-      setError(problem);
-      return;
-    }
     await run(async () => {
+      const problem = validate(await refreshConfig());
+      if (problem) throw new Error(problem);
+
       // An earlier payment may have gone through since; never charge for it twice.
       if (pending && (await checkPayment(pending, [0]))) return;
 
@@ -219,15 +243,18 @@ export default function CheckoutScreen() {
       )}
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120 }}>
-        <View style={[styles.row, { marginBottom: 20 }]}>
-          {(['Delivery', 'Pickup'] as const).map(t => (
-            <TouchableOpacity key={t} style={[styles.slot, styles.typeChip, type === t && styles.chipActive]} onPress={() => setType(t)}>
-              <Text style={[styles.chipText, type === t && styles.chipTextActive]}>{t === 'Pickup' ? 'Pick up from a shop' : t}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {config.pickupEnabled && (
+          <View style={[styles.row, { marginBottom: 20 }]}>
+            {(['Delivery', 'Pickup'] as const).map(t => (
+              <TouchableOpacity key={t} style={[styles.slot, styles.typeChip, type === t && styles.chipActive]} onPress={() => setType(t)}>
+                <Text style={[styles.chipText, type === t && styles.chipTextActive]}>{t === 'Pickup' ? 'Pick up from a shop' : t}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <Text style={styles.h}>{pickup ? 'Pickup' : 'Delivery'} date</Text>
+        {!days.length && <Text style={styles.note}>There are no dates to choose right now. Please check back soon.</Text>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
           {days.map(d => (
             <TouchableOpacity
@@ -253,12 +280,13 @@ export default function CheckoutScreen() {
           <>
             <Text style={[styles.h, { marginTop: 24 }]}>Pick up from</Text>
             <View style={styles.wrap}>
-              {PICKUP_SHOPS.map(p => (
+              {pickupShops.map(p => (
                 <TouchableOpacity key={p.name} style={[styles.slot, shop === p.name && styles.chipActive]} onPress={() => setShop(p.name)}>
-                  <Text style={[styles.chipText, shop === p.name && styles.chipTextActive]}>{p.name}</Text>
+                  <Text style={[styles.chipText, shop === p.name && styles.chipTextActive]}>{p.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
+            {!!shopDetails && <Text style={styles.note}>{shopDetails}</Text>}
           </>
         ) : (
           <>
@@ -298,7 +326,7 @@ export default function CheckoutScreen() {
                 <TextInput style={styles.input} placeholder="Street / area / building" value={form.address1} onChangeText={v => set('address1', v)} />
                 <TextInput style={styles.input} placeholder="Apartment / villa / floor (optional)" value={form.address2} onChangeText={v => set('address2', v)} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  {EMIRATES.map(em => (
+                  {emirates.map(em => (
                     <TouchableOpacity
                       key={em}
                       style={[styles.slot, { marginRight: 8 }, form.province === em && styles.chipActive]}
@@ -346,13 +374,19 @@ export default function CheckoutScreen() {
             <Text style={styles.sumTotal}>Total</Text>
             <Text style={styles.sumTotal}>{formatPrice(total, currency)}</Text>
           </View>
-          <Text style={styles.note}>Final delivery fee and taxes are confirmed on the secure payment page.</Text>
+          {!!store.checkoutNote && <Text style={styles.note}>{store.checkoutNote}</Text>}
         </View>
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
-        {!!error && <Text style={{ color: colors.primary, marginBottom: 10 }}>{error}</Text>}
-        <TouchableOpacity style={[styles.payBtn, busy && { opacity: 0.6 }]} disabled={busy || !items.length} onPress={pay}>
+        {!!(error || !store.ordersOpen) && (
+          <Text style={{ color: colors.primary, marginBottom: 10 }}>{error || store.closedMessage}</Text>
+        )}
+        <TouchableOpacity
+          style={[styles.payBtn, (busy || !store.ordersOpen) && { opacity: 0.6 }]}
+          disabled={busy || !items.length || !store.ordersOpen}
+          onPress={pay}
+        >
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>Continue to secure payment</Text>}
         </TouchableOpacity>
       </View>
