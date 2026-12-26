@@ -131,7 +131,7 @@ export default function SplashScreen() {
 
         {/* Typography Section */}
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Black Petals</Text>
+          <Text style={styles.title}>Black Petals Flowers</Text>
           <Text style={styles.tagline}>Happiness Delivered Fresh</Text>
         </View>
       </Animated.View>

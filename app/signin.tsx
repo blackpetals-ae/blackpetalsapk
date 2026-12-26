@@ -33,7 +33,7 @@ export default function SignInScreen() {
     <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.logo}>
         <MaterialCommunityIcons name="flower-tulip" size={56} color={primary} />
-        <Text style={styles.brand}>Black Petals</Text>
+        <Text style={styles.brand}>Black Petals Flowers</Text>
         <Text style={styles.tagline}>Where every bouquet tells a story</Text>
       </View>
 

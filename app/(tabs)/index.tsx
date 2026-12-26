@@ -213,7 +213,7 @@ export default function HomeScreen() {
               <View style={styles.drawerLogoContainer}>
                 <MaterialIcons name="local-florist" size={moderateScale(32)} color="#FFFFFF" />
               </View>
-              <Text style={styles.drawerBrandName}>Black Petals</Text>
+              <Text style={styles.drawerBrandName}>Black Petals Flowers</Text>
               <Text style={styles.drawerTagline}>Fresh Flowers Delivered</Text>
             </View>
 
@@ -269,7 +269,7 @@ export default function HomeScreen() {
               <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
             </TouchableOpacity>
             <View style={styles.brandContainer}>
-              <Text style={styles.brandName}>Black Petals</Text>
+              <Text style={styles.brandName}>Black Petals Flowers</Text>
               <View style={styles.locationContainer}>
                 <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
                 <Text style={styles.locationText}>Dubai, UAE</Text>
