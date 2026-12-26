@@ -337,9 +337,17 @@ export default function HomeScreen() {
                 <View style={styles.offerBadge}>
                   <Text style={styles.offerBadgeText}>Limited Offer</Text>
                 </View>
-                <Text style={styles.bannerTitle}>Valentine's Special</Text>
-                <Text style={styles.bannerSubtitle}>Get 25% Off Today</Text>
-                <TouchableOpacity style={styles.shopNowButton}>
+                <Text style={styles.bannerTitle}>New Year Special</Text>
+                <Text style={styles.bannerSubtitle}>Start 2027 with fresh flowers</Text>
+                <TouchableOpacity
+                  style={styles.shopNowButton}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/category',
+                      params: { handle: 'new-year-collection', name: 'New Year Collection' },
+                    })
+                  }
+                >
                   <Text style={styles.shopNowText}>Shop Now</Text>
                 </TouchableOpacity>
               </View>
