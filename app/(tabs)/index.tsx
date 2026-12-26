@@ -22,7 +22,7 @@ import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
 import type { AppLink } from '../../lib/homeLayout';
-import { openLink } from '../../lib/links';
+import { openLink, titleOf } from '../../lib/links';
 import { getCollections, type ShopifyCollection } from '../../lib/shopify';
 
 
@@ -68,12 +68,7 @@ export default function HomeScreen() {
     };
   }, []);
 
-  const titleOf = (handle: string) =>
-    config.collections.nameOverrides[handle] ??
-    collections.find(c => c.handle === handle)?.name ??
-    // "new-year-collection" -> "New Year Collection"
-    handle.replace(/-/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
-  const open = (link: AppLink) => openLink(link, config.support, titleOf);
+  const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 
   const drawerAnim = useRef(new Animated.Value(-width * 0.8)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
@@ -251,7 +246,7 @@ export default function HomeScreen() {
         </View>
 
         {ready ? (
-          <HomeSections config={config} collections={collections} onOpen={open} />
+          <HomeSections sections={config.sections} config={config} collections={collections} onOpen={open} />
         ) : (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: verticalScale(60) }} />
         )}

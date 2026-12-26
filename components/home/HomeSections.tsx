@@ -1,4 +1,4 @@
-// The sections of the home screen, drawn in the order set in the App Studio.
+// The sections of a page, drawn in the order and style set in the App Studio.
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -17,7 +17,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { collectionName, type AppConfig } from '../../lib/appConfig';
-import { isLive, type AppLink, type HomeSection, type Slide } from '../../lib/homeLayout';
+import { IMAGE_RATIOS, isLive, type AppLink, type CategoryCard, type HomeSection, type SectionStyle, type Slide } from '../../lib/homeLayout';
+import { openVideo } from '../../lib/links';
 import { formatPrice, getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
 import { iconName } from './icon-name';
 
@@ -26,23 +27,47 @@ const scale = (size: number) => (width / 375) * size;
 const verticalScale = (size: number) => (height / 812) * size;
 const moderateScale = (size: number, factor = 0.5) => size + (scale(size) - size) * factor;
 
-const SLIDE_WIDTH = width - scale(32);
 const SLIDE_MS = 5000;
 
+const TITLE_SCALE = { s: 0.8, m: 1, l: 1.3 };
+const RADIUS = { square: 0, rounded: moderateScale(16), round: moderateScale(28) };
+
 type Props = {
+  sections: HomeSection[];
   config: AppConfig;
   collections: ShopifyCollection[];
   onOpen: (link: AppLink) => void;
+  /** Space the page leaves on each side of its content. */
+  gutter?: number;
 };
+/** How one section looks, worked out from its style. */
+type Look = {
+  gutter: number;
+  width: number;
+  background: string;
+  textColor: string;
+  titleScale: number;
+  radius: number;
+};
+type SectionProps = Omit<Props, 'sections' | 'gutter'> & { look: Look };
 type SectionOf<T extends HomeSection['type']> = Extract<HomeSection, { type: T }>;
 
-export function HomeSections(props: Props) {
-  return props.config.sections
+const lookOf = (style: SectionStyle, gutter: number): Look => ({
+  gutter,
+  width: width - gutter * 2,
+  background: style.background,
+  textColor: style.textColor,
+  titleScale: TITLE_SCALE[style.titleSize],
+  radius: RADIUS[style.shape],
+});
+
+export function HomeSections({ sections, gutter = scale(16), ...props }: Props) {
+  return sections
     .filter(section => section.enabled)
-    .map(section => <Section key={section.id} section={section} {...props} />);
+    .map(section => <Section key={section.id} section={section} look={lookOf(section.style, gutter)} {...props} />);
 }
 
-function Section({ section, ...props }: Props & { section: HomeSection }) {
+function Section({ section, ...props }: SectionProps & { section: HomeSection }) {
   switch (section.type) {
     case 'announcement':
       return <Announcement section={section} {...props} />;
@@ -56,16 +81,55 @@ function Section({ section, ...props }: Props & { section: HomeSection }) {
       return <Offers section={section} {...props} />;
     case 'products':
       return <ProductRow section={section} {...props} />;
+    case 'image':
+      return <Picture section={section} {...props} />;
+    case 'text':
+      return <TextBlock section={section} {...props} />;
+    case 'video':
+      return <Video section={section} {...props} />;
+    case 'countdown':
+      return <Countdown section={section} {...props} />;
+    case 'tiles':
+      return <Tiles section={section} {...props} />;
+    case 'spacer':
+      return (
+        <View style={[styles.spacer, { height: section.height }]}>{section.line && <View style={styles.line} />}</View>
+      );
   }
 }
 
-function Block({ title, onSeeAll, children }: { title: string; onSeeAll?: () => void; children: React.ReactNode }) {
+/** The space around a section. A background colour runs to the edges of the screen. */
+function Frame({ look, children }: { look: Look; children: React.ReactNode }) {
   return (
-    <View style={styles.sectionContainer}>
+    <View
+      style={[
+        styles.sectionContainer,
+        !!look.background && {
+          backgroundColor: look.background,
+          marginHorizontal: -look.gutter,
+          paddingHorizontal: look.gutter,
+          paddingVertical: verticalScale(20),
+        },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+const titleStyle = (look: Look, size: number) => ({
+  fontSize: moderateScale(size) * look.titleScale,
+  ...(look.textColor ? { color: look.textColor } : null),
+});
+
+function Block({ title, look, onSeeAll, children }: { title: string; look: Look; onSeeAll?: () => void; children: React.ReactNode }) {
+  if (!title) return <Frame look={look}>{children}</Frame>;
+  return (
+    <Frame look={look}>
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleContainer}>
           <View style={styles.sectionDot} />
-          <Text style={styles.sectionTitle}>{title}</Text>
+          <Text style={[styles.sectionTitle, titleStyle(look, 20)]}>{title}</Text>
         </View>
         {onSeeAll && (
           <TouchableOpacity onPress={onSeeAll}>
@@ -74,7 +138,7 @@ function Block({ title, onSeeAll, children }: { title: string; onSeeAll?: () => 
         )}
       </View>
       {children}
-    </View>
+    </Frame>
   );
 }
 
@@ -86,22 +150,23 @@ function Row({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Announcement({ section, onOpen }: Props & { section: SectionOf<'announcement'> }) {
+function Announcement({ section, look, onOpen }: SectionProps & { section: SectionOf<'announcement'> }) {
   if (!section.text) return null;
+  const color = look.textColor || '#FFFFFF';
   return (
     <TouchableOpacity
-      style={[styles.announcement, { backgroundColor: section.color }]}
+      style={[styles.announcement, { backgroundColor: section.color, borderRadius: look.radius * 0.75 }]}
       activeOpacity={0.9}
       disabled={section.link.type === 'none'}
       onPress={() => onOpen(section.link)}
     >
-      <MaterialIcons name="local-offer" size={moderateScale(16)} color="#FFFFFF" />
-      <Text style={styles.announcementText}>{section.text}</Text>
+      <MaterialIcons name="local-offer" size={moderateScale(16)} color={color} />
+      <Text style={[styles.announcementText, { color }]}>{section.text}</Text>
     </TouchableOpacity>
   );
 }
 
-function Slider({ section, onOpen }: Props & { section: SectionOf<'slider'> }) {
+function Slider({ section, look, onOpen }: SectionProps & { section: SectionOf<'slider'> }) {
   const slides = section.slides.filter(slide => isLive(slide));
   const count = slides.length;
   const [index, setIndex] = useState(0);
@@ -112,26 +177,26 @@ function Slider({ section, onOpen }: Props & { section: SectionOf<'slider'> }) {
     if (!section.autoplay || count < 2) return;
     const timer = setTimeout(() => {
       const next = (index + 1) % count;
-      scroller.current?.scrollTo({ x: next * SLIDE_WIDTH, animated: true });
+      scroller.current?.scrollTo({ x: next * look.width, animated: true });
       setIndex(next);
     }, SLIDE_MS);
     return () => clearTimeout(timer);
-  }, [section.autoplay, count, index]);
+  }, [section.autoplay, count, index, look.width]);
 
   if (!count) return null;
   return (
-    <View style={styles.sliderContainer}>
+    <Frame look={look}>
       <ScrollView
         ref={scroller}
         horizontal
         pagingEnabled
         scrollEnabled={count > 1}
         showsHorizontalScrollIndicator={false}
-        style={styles.bannerContainer}
-        onMomentumScrollEnd={e => setIndex(Math.round(e.nativeEvent.contentOffset.x / SLIDE_WIDTH))}
+        style={[styles.bannerContainer, { borderRadius: look.radius }]}
+        onMomentumScrollEnd={e => setIndex(Math.round(e.nativeEvent.contentOffset.x / look.width))}
       >
         {slides.map(slide => (
-          <Banner key={slide.id} slide={slide} onOpen={onOpen} />
+          <Banner key={slide.id} slide={slide} look={look} onOpen={onOpen} />
         ))}
       </ScrollView>
       {count > 1 && (
@@ -141,21 +206,21 @@ function Slider({ section, onOpen }: Props & { section: SectionOf<'slider'> }) {
           ))}
         </View>
       )}
-    </View>
+    </Frame>
   );
 }
 
-function Banner({ slide, onOpen }: { slide: Slide; onOpen: Props['onOpen'] }) {
+function Banner({ slide, look, onOpen }: { slide: Slide; look: Look; onOpen: Props['onOpen'] }) {
   return (
     <TouchableOpacity activeOpacity={0.95} disabled={slide.link.type === 'none'} onPress={() => onOpen(slide.link)}>
-      <ImageBackground source={{ uri: thumb(slide.image, 1000) }} style={styles.banner} imageStyle={styles.bannerImage}>
+      <ImageBackground source={{ uri: thumb(slide.image, 1000) }} style={[styles.banner, { width: look.width }]} imageStyle={{ borderRadius: look.radius }}>
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.bannerGradient}>
           {!!slide.badge && (
             <View style={styles.offerBadge}>
               <Text style={styles.offerBadgeText}>{slide.badge}</Text>
             </View>
           )}
-          {!!slide.title && <Text style={styles.bannerTitle}>{slide.title}</Text>}
+          {!!slide.title && <Text style={[styles.bannerTitle, { fontSize: moderateScale(28) * look.titleScale }]}>{slide.title}</Text>}
           {!!slide.subtitle && <Text style={styles.bannerSubtitle}>{slide.subtitle}</Text>}
           {!!slide.button && (
             <View style={styles.shopNowButton}>
@@ -168,17 +233,17 @@ function Banner({ slide, onOpen }: { slide: Slide; onOpen: Props['onOpen'] }) {
   );
 }
 
-function QuickActions({ config, onOpen }: Props) {
+function QuickActions({ config, look, onOpen }: SectionProps) {
   const actions = config.quickActions.filter(action => action.enabled);
   if (!actions.length) return null;
   return (
-    <Block title="Quick Actions">
+    <Block title="Quick Actions" look={look}>
       <Row>
         {actions.map(action => (
           <TouchableOpacity key={action.id} activeOpacity={0.8} onPress={() => onOpen(action.link)}>
             <LinearGradient
               colors={action.colors}
-              style={[styles.quickActionCard, { shadowColor: action.colors[0] }]}
+              style={[styles.quickActionCard, { borderRadius: look.radius, shadowColor: action.colors[0] }]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
@@ -219,14 +284,16 @@ const fallbackCategories = [
   },
 ];
 
-function Categories({ section, config, collections, onOpen }: Props & { section: SectionOf<'categories'> }) {
+/** A hand-picked card without its own picture shows its collection's. */
+function cardImage({ image, link }: CategoryCard, collections: ShopifyCollection[]) {
+  if (image) return thumb(image);
+  return (link.type === 'collection' && collections.find(c => c.handle === link.value)?.image) || '';
+}
+
+function Categories({ section, look, config, collections, onOpen }: SectionProps & { section: SectionOf<'categories'> }) {
   const cards =
     section.source === 'custom'
-      ? section.items.map(card => {
-          const { link } = card;
-          const collection = link.type === 'collection' ? collections.find(c => c.handle === link.value) : undefined;
-          return { ...card, image: card.image ? thumb(card.image) : (collection?.image ?? '') };
-        })
+      ? section.items.map(card => ({ ...card, image: cardImage(card, collections) }))
       : collections.length > 0
         ? collections.map(c => ({
             id: c.handle,
@@ -245,14 +312,19 @@ function Categories({ section, config, collections, onOpen }: Props & { section:
   if (!cards.length) return null;
 
   return (
-    <Block title={section.title} onSeeAll={() => router.push('/collections?type=all' as any)}>
+    <Block title={section.title} look={look} onSeeAll={() => router.push('/collections?type=all' as any)}>
       <View style={styles.categoriesGrid}>
         {cards.map(card => (
-          <TouchableOpacity key={card.id} style={styles.categoryCard} activeOpacity={0.9} onPress={() => onOpen(card.link)}>
+          <TouchableOpacity
+            key={card.id}
+            style={[styles.categoryCard, { width: (look.width - scale(12)) / 2 - 1, borderRadius: look.radius }]}
+            activeOpacity={0.9}
+            onPress={() => onOpen(card.link)}
+          >
             <ImageBackground
               source={card.image ? { uri: card.image } : undefined}
               style={styles.categoryImage}
-              imageStyle={styles.categoryImageStyle}
+              imageStyle={{ borderRadius: look.radius }}
             >
               <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.categoryGradient}>
                 <Text style={styles.categoryName}>{card.name}</Text>
@@ -266,16 +338,16 @@ function Categories({ section, config, collections, onOpen }: Props & { section:
   );
 }
 
-function Offers({ section, onOpen }: Props & { section: SectionOf<'offers'> }) {
+function Offers({ section, look, onOpen }: SectionProps & { section: SectionOf<'offers'> }) {
   const offers = section.items.filter(offer => isLive(offer));
   if (!offers.length) return null;
   return (
-    <Block title={section.title}>
+    <Block title={section.title} look={look}>
       <Row>
         {offers.map(offer => (
           <TouchableOpacity
             key={offer.id}
-            style={[styles.offerCard, { backgroundColor: offer.color }]}
+            style={[styles.offerCard, { backgroundColor: offer.color, borderRadius: look.radius }]}
             activeOpacity={0.9}
             disabled={offer.link.type === 'none'}
             onPress={() => onOpen(offer.link)}
@@ -299,7 +371,7 @@ function Offers({ section, onOpen }: Props & { section: SectionOf<'offers'> }) {
   );
 }
 
-function ProductRow({ section, onOpen }: Props & { section: SectionOf<'products'> }) {
+function ProductRow({ section, look, onOpen }: SectionProps & { section: SectionOf<'products'> }) {
   const { collection, limit } = section;
   const [products, setProducts] = useState<ShopifyProduct[]>([]);
 
@@ -316,10 +388,15 @@ function ProductRow({ section, onOpen }: Props & { section: SectionOf<'products'
 
   if (!products.length) return null;
   return (
-    <Block title={section.title} onSeeAll={() => onOpen({ type: 'collection', value: collection })}>
+    <Block title={section.title} look={look} onSeeAll={() => onOpen({ type: 'collection', value: collection })}>
       <Row>
         {products.map(product => (
-          <TouchableOpacity key={product.id} style={styles.productCard} activeOpacity={0.9} onPress={() => openProduct(product)}>
+          <TouchableOpacity
+            key={product.id}
+            style={[styles.productCard, { borderRadius: look.radius }]}
+            activeOpacity={0.9}
+            onPress={() => openProduct(product)}
+          >
             <Image source={{ uri: product.image }} style={styles.productImage} />
             <View style={styles.productBody}>
               <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
@@ -328,6 +405,132 @@ function ProductRow({ section, onOpen }: Props & { section: SectionOf<'products'
           </TouchableOpacity>
         ))}
       </Row>
+    </Block>
+  );
+}
+
+function Picture({ section, look, onOpen }: SectionProps & { section: SectionOf<'image'> }) {
+  if (!section.image) return null;
+  return (
+    <Frame look={look}>
+      <TouchableOpacity activeOpacity={0.95} disabled={section.link.type === 'none'} onPress={() => onOpen(section.link)}>
+        <Image
+          source={{ uri: thumb(section.image, 1000) }}
+          style={{ width: '100%', aspectRatio: IMAGE_RATIOS[section.size], borderRadius: look.radius }}
+        />
+      </TouchableOpacity>
+    </Frame>
+  );
+}
+
+function TextBlock({ section, look, onOpen }: SectionProps & { section: SectionOf<'text'> }) {
+  const { title, body, button, link } = section;
+  const centered = section.align === 'center';
+  const textAlign = centered ? 'center' : 'left';
+  if (!title && !body && !button) return null;
+  return (
+    <Frame look={look}>
+      <View style={[styles.textBlock, centered && { alignItems: 'center' }]}>
+        {!!title && <Text style={[styles.sectionTitle, titleStyle(look, 22), { textAlign }]}>{title}</Text>}
+        {!!body && <Text style={[styles.textBody, !!look.textColor && { color: look.textColor }, { textAlign }]}>{body}</Text>}
+        {!!button && (
+          <TouchableOpacity style={styles.textButton} activeOpacity={0.9} onPress={() => onOpen(link)}>
+            <Text style={styles.textButtonLabel}>{button}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </Frame>
+  );
+}
+
+function Video({ section, look }: SectionProps & { section: SectionOf<'video'> }) {
+  if (!section.url) return null;
+  return (
+    <Block title={section.title} look={look}>
+      <TouchableOpacity
+        activeOpacity={0.9}
+        accessibilityLabel={`Play video ${section.title}`.trim()}
+        onPress={() => openVideo(section.url)}
+      >
+        <ImageBackground
+          source={section.image ? { uri: thumb(section.image, 1000) } : undefined}
+          style={[styles.video, { borderRadius: look.radius }]}
+        >
+          <View style={styles.playButton}>
+            <MaterialIcons name="play-arrow" size={moderateScale(36)} color="#FFFFFF" />
+          </View>
+        </ImageBackground>
+      </TouchableOpacity>
+    </Block>
+  );
+}
+
+function Countdown({ section, look, onOpen }: SectionProps & { section: SectionOf<'countdown'> }) {
+  const [now, setNow] = useState(Date.now);
+  const left = section.endsAt - now;
+  const running = left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
+
+  if (!running) return null;
+  const seconds = Math.floor(left / 1000);
+  const units = [
+    ['days', Math.floor(seconds / 86400)],
+    ['hours', Math.floor(seconds / 3600) % 24],
+    ['min', Math.floor(seconds / 60) % 60],
+    ['sec', seconds % 60],
+  ] as const;
+  const color = look.textColor || '#FFFFFF';
+  return (
+    <TouchableOpacity
+      style={[styles.countdown, { backgroundColor: section.color, borderRadius: look.radius }]}
+      activeOpacity={0.9}
+      disabled={section.link.type === 'none'}
+      onPress={() => onOpen(section.link)}
+    >
+      {!!section.title && (
+        <Text style={[styles.countdownTitle, { color, fontSize: moderateScale(18) * look.titleScale }]}>{section.title}</Text>
+      )}
+      <View style={styles.countdownUnits}>
+        {units.map(([unit, n]) => (
+          <View key={unit} style={styles.countdownUnit}>
+            <Text style={[styles.countdownNumber, { color }]}>{String(n).padStart(2, '0')}</Text>
+            <Text style={[styles.countdownLabel, { color }]}>{unit}</Text>
+          </View>
+        ))}
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function Tiles({ section, look, collections, onOpen }: SectionProps & { section: SectionOf<'tiles'> }) {
+  if (!section.items.length) return null;
+  const grid = section.layout === 'grid';
+  const size = grid ? (look.width - scale(12) * 2) / 3 - 1 : moderateScale(84);
+  const borderRadius = look.radius === RADIUS.round ? size / 2 : look.radius;
+  const tiles = section.items.map(tile => (
+    <TouchableOpacity
+      key={tile.id}
+      style={{ width: size }}
+      activeOpacity={0.9}
+      disabled={tile.link.type === 'none'}
+      onPress={() => onOpen(tile.link)}
+    >
+      <Image
+        source={{ uri: cardImage(tile, collections) || undefined }}
+        style={[styles.tileImage, { width: size, height: size, borderRadius }]}
+      />
+      <Text style={[styles.tileName, !!look.textColor && { color: look.textColor }]} numberOfLines={2}>
+        {tile.name}
+      </Text>
+    </TouchableOpacity>
+  ));
+  return (
+    <Block title={section.title} look={look}>
+      {grid ? <View style={styles.categoriesGrid}>{tiles}</View> : <Row>{tiles}</Row>}
     </Block>
   );
 }
@@ -348,17 +551,56 @@ function openProduct(product: ShopifyProduct) {
 }
 
 const styles = StyleSheet.create({
+  spacer: { justifyContent: 'center' },
+  line: { height: 1, backgroundColor: 'rgba(0,0,0,0.1)' },
+  textBlock: { alignItems: 'flex-start', gap: verticalScale(8) },
+  textBody: { color: '#6b6b6b', fontSize: moderateScale(14), lineHeight: moderateScale(21) },
+  textButton: {
+    backgroundColor: '#d60407',
+    borderRadius: moderateScale(20),
+    paddingHorizontal: scale(20),
+    paddingVertical: verticalScale(10),
+    marginTop: verticalScale(4),
+  },
+  textButtonLabel: { color: '#FFFFFF', fontSize: moderateScale(14), fontWeight: '700' },
+  video: {
+    aspectRatio: 16 / 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1c0d15',
+    overflow: 'hidden',
+  },
+  playButton: {
+    width: moderateScale(60),
+    height: moderateScale(60),
+    borderRadius: moderateScale(30),
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countdown: { alignItems: 'center', padding: scale(16), marginBottom: verticalScale(24), gap: verticalScale(12) },
+  countdownTitle: { fontWeight: '800', textAlign: 'center' },
+  countdownUnits: { flexDirection: 'row', gap: scale(10) },
+  countdownUnit: {
+    minWidth: moderateScale(54),
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.15)',
+    borderRadius: moderateScale(10),
+    paddingVertical: verticalScale(6),
+  },
+  countdownNumber: { fontSize: moderateScale(20), fontWeight: '800', fontVariant: ['tabular-nums'] },
+  countdownLabel: { fontSize: moderateScale(10), opacity: 0.85 },
+  tileImage: { backgroundColor: '#f1e4e8' },
+  tileName: { color: '#1c0d15', fontSize: moderateScale(12), fontWeight: '600', textAlign: 'center', marginTop: verticalScale(6) },
   announcement: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: scale(8),
-    borderRadius: moderateScale(12),
     paddingHorizontal: scale(14),
     paddingVertical: verticalScale(10),
     marginBottom: verticalScale(20),
   },
-  announcementText: { flex: 1, color: '#FFFFFF', fontSize: moderateScale(13), fontWeight: '700' },
-  sliderContainer: { marginBottom: verticalScale(24) },
+  announcementText: { flex: 1, fontSize: moderateScale(13), fontWeight: '700' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: scale(6), marginTop: verticalScale(10) },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#d4d4d4' },
   dotActive: { width: 16, backgroundColor: '#d60407' },
@@ -366,7 +608,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: moderateScale(260),
     height: moderateScale(124),
-    borderRadius: moderateScale(16),
     overflow: 'hidden',
   },
   offerBody: { flex: 1, justifyContent: 'space-between', padding: scale(14) },
@@ -383,21 +624,16 @@ const styles = StyleSheet.create({
   },
   offerCodeText: { color: '#FFFFFF', fontSize: moderateScale(12), fontWeight: '800', letterSpacing: 1 },
   offerImage: { width: moderateScale(96), height: '100%' },
-  productCard: { width: moderateScale(150), backgroundColor: '#FFFFFF', borderRadius: moderateScale(16), overflow: 'hidden' },
+  productCard: { width: moderateScale(150), backgroundColor: '#FFFFFF', overflow: 'hidden' },
   productImage: { width: '100%', height: moderateScale(150) },
   productBody: { padding: scale(10), gap: 4 },
   productName: { color: '#1c0d15', fontSize: moderateScale(13), fontWeight: '600' },
   productPrice: { color: '#d60407', fontSize: moderateScale(13), fontWeight: '800' },
   bannerContainer: {
-    borderRadius: moderateScale(16),
     overflow: 'hidden',
   },
   banner: {
-    width: SLIDE_WIDTH,
     height: verticalScale(220),
-  },
-  bannerImage: {
-    borderRadius: moderateScale(16),
   },
   bannerGradient: {
     flex: 1,
@@ -494,7 +730,6 @@ const styles = StyleSheet.create({
   quickActionCard: {
     width: moderateScale(120),
     height: moderateScale(120),
-    borderRadius: moderateScale(16),
     padding: scale(16),
     justifyContent: 'space-between',
     ...Platform.select({
@@ -526,16 +761,11 @@ const styles = StyleSheet.create({
     gap: scale(12),
   },
   categoryCard: {
-    width: (width - scale(32) - scale(12)) / 2 - 1,
     aspectRatio: 4 / 5,
-    borderRadius: moderateScale(16),
     overflow: 'hidden',
   },
   categoryImage: {
     flex: 1,
-  },
-  categoryImageStyle: {
-    borderRadius: moderateScale(16),
   },
   categoryGradient: {
     flex: 1,

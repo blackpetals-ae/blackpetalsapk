@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { PageSections } from '../components/page-sections';
 import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
@@ -172,6 +173,11 @@ export default function CartScreen() {
     setDiscount(0);
   };
 
+  // The page's layout from the App Studio. A code that is already applied stays visible, so it can be removed.
+  const sections = useAppConfig().config.pages.cart.map(s =>
+    s.type === 'part' && s.part === 'coupon' && discountCode ? { ...s, enabled: true } : s,
+  );
+
   // Totals derive from the shared cart; subtotal/itemCount come from context.
   const total = subtotal - discount + (deliveryFee ?? 0);
 
@@ -198,174 +204,174 @@ export default function CartScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + verticalScale(180) }}
       >
         <View style={styles.content}>
-          {/* Cart Items */}
-          <View style={styles.section}>
-            {cartItems.length === 0 ? (
-              <View style={styles.emptyCart}>
-                <MaterialIcons name="shopping-cart" size={moderateScale(64)} color={colors.border} />
-                <Text style={styles.emptyTitle}>Your cart is empty</Text>
-                <Text style={styles.emptySubtitle}>Add some beautiful flowers!</Text>
-                <TouchableOpacity
-                  style={styles.shopButton}
-                  onPress={() => router.push('/category')}
-                >
-                  <Text style={styles.shopButtonText}>Start Shopping</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              cartItems.map(item => (
-                <View key={item.lineId} style={styles.cartItem}>
-                  <Image source={{ uri: item.image }} style={styles.itemImage} />
-                  <View style={styles.itemDetails}>
-                    <View style={styles.itemHeader}>
-                      <Text style={styles.itemName}>{item.name}</Text>
-                      <TouchableOpacity onPress={() => removeItem(item.lineId)}>
-                        <MaterialIcons name="delete" size={moderateScale(20)} color={colors.textMuted} />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={styles.itemVariant}>
-                      {[item.size, ...item.addOns.map((a) => a.name)].filter(Boolean).join(' · ')}
-                    </Text>
-                    {!!item.message && (
-                      <Text style={styles.itemVariant}>Message: “{item.message}”</Text>
-                    )}
-                    <View style={styles.itemFooter}>
-                      <View style={styles.quantityControl}>
-                        <TouchableOpacity
-                          style={styles.qtyButton}
-                          onPress={() => updateQuantity(item.lineId, -1)}
-                        >
-                          <Text style={styles.qtyButtonText}>-</Text>
-                        </TouchableOpacity>
-                        <Text style={styles.qtyValue}>{item.quantity}</Text>
-                        <TouchableOpacity
-                          style={styles.qtyButton}
-                          onPress={() => updateQuantity(item.lineId, 1)}
-                        >
-                          <Text style={styles.qtyButtonText}>+</Text>
-                        </TouchableOpacity>
-                      </View>
-                      <Text style={styles.itemPrice}>{formatPrice(lineTotal(item), item.currency)}</Text>
-                    </View>
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-
-          {/* Add Balloons - Add-ons */}
-          {cartItems.length > 0 && addOnsEnabled && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{settings.cartAddOnsTitle}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.addOnsContainer}
-              >
-                {balloons.map(addon => (
-                  <View key={addon.id} style={styles.addOnCard}>
-                    <Image
-                      source={{ uri: addon.image }}
-                      style={{ width: '100%', height: moderateScale(80), borderRadius: moderateScale(8) }}
-                      resizeMode="cover"
-                    />
-                    <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
-                    <View style={styles.addOnFooter}>
-                      <Text style={styles.addOnPrice}>{formatPrice(addon.price, addon.currency)}</Text>
+          <PageSections
+            sections={sections}
+            parts={{
+              items: (
+                <View style={styles.section}>
+                  {cartItems.length === 0 ? (
+                    <View style={styles.emptyCart}>
+                      <MaterialIcons name="shopping-cart" size={moderateScale(64)} color={colors.border} />
+                      <Text style={styles.emptyTitle}>Your cart is empty</Text>
+                      <Text style={styles.emptySubtitle}>Add some beautiful flowers!</Text>
                       <TouchableOpacity
-                        style={styles.addOnButton}
-                        onPress={() =>
-                          addItem({
-                            productId: addon.id,
-                            variantId: addon.variantId,
-                            name: addon.name,
-                            image: addon.image,
-                            price: addon.price,
-                            currency: addon.currency,
-                            size: '',
-                            addOns: [],
-                            quantity: 1,
-                          })
-                        }
+                        style={styles.shopButton}
+                        onPress={() => router.push('/category')}
                       >
-                        <MaterialIcons name="add" size={moderateScale(16)} color="#FFFFFF" />
+                        <Text style={styles.shopButtonText}>Start Shopping</Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Coupon Section. A code that is already applied stays visible, so it can be removed. */}
-          {cartItems.length > 0 && (store.couponsEnabled || !!discountCode) && (
-            <View style={styles.section}>
-              <Text style={styles.couponLabel}>Discount code</Text>
-              {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{couponError}</Text>}
-              {discountCode ? (
-                <View style={styles.couponCard}>
-                  <View style={styles.couponLeft}>
-                    <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.primary} />
-                    <View>
-                      <Text style={styles.couponCode}>{discountCode}</Text>
-                      <Text style={styles.couponSuccess}>Applied successfully!</Text>
+                  ) : (
+                    cartItems.map(item => (
+                      <View key={item.lineId} style={styles.cartItem}>
+                        <Image source={{ uri: item.image }} style={styles.itemImage} />
+                        <View style={styles.itemDetails}>
+                          <View style={styles.itemHeader}>
+                            <Text style={styles.itemName}>{item.name}</Text>
+                            <TouchableOpacity onPress={() => removeItem(item.lineId)}>
+                              <MaterialIcons name="delete" size={moderateScale(20)} color={colors.textMuted} />
+                            </TouchableOpacity>
+                          </View>
+                          <Text style={styles.itemVariant}>
+                            {[item.size, ...item.addOns.map((a) => a.name)].filter(Boolean).join(' · ')}
+                          </Text>
+                          {!!item.message && (
+                            <Text style={styles.itemVariant}>Message: “{item.message}”</Text>
+                          )}
+                          <View style={styles.itemFooter}>
+                            <View style={styles.quantityControl}>
+                              <TouchableOpacity
+                                style={styles.qtyButton}
+                                onPress={() => updateQuantity(item.lineId, -1)}
+                              >
+                                <Text style={styles.qtyButtonText}>-</Text>
+                              </TouchableOpacity>
+                              <Text style={styles.qtyValue}>{item.quantity}</Text>
+                              <TouchableOpacity
+                                style={styles.qtyButton}
+                                onPress={() => updateQuantity(item.lineId, 1)}
+                              >
+                                <Text style={styles.qtyButtonText}>+</Text>
+                              </TouchableOpacity>
+                            </View>
+                            <Text style={styles.itemPrice}>{formatPrice(lineTotal(item), item.currency)}</Text>
+                          </View>
+                        </View>
+                      </View>
+                    ))
+                  )}
+                </View>
+              ),
+              addOns: cartItems.length > 0 && addOnsEnabled && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>{settings.cartAddOnsTitle}</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.addOnsContainer}
+                  >
+                    {balloons.map(addon => (
+                      <View key={addon.id} style={styles.addOnCard}>
+                        <Image
+                          source={{ uri: addon.image }}
+                          style={{ width: '100%', height: moderateScale(80), borderRadius: moderateScale(8) }}
+                          resizeMode="cover"
+                        />
+                        <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
+                        <View style={styles.addOnFooter}>
+                          <Text style={styles.addOnPrice}>{formatPrice(addon.price, addon.currency)}</Text>
+                          <TouchableOpacity
+                            style={styles.addOnButton}
+                            onPress={() =>
+                              addItem({
+                                productId: addon.id,
+                                variantId: addon.variantId,
+                                name: addon.name,
+                                image: addon.image,
+                                price: addon.price,
+                                currency: addon.currency,
+                                size: '',
+                                addOns: [],
+                                quantity: 1,
+                              })
+                            }
+                          >
+                            <MaterialIcons name="add" size={moderateScale(16)} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
+              ),
+              coupon: cartItems.length > 0 && (store.couponsEnabled || !!discountCode) && (
+                <View style={styles.section}>
+                  <Text style={styles.couponLabel}>Discount code</Text>
+                  {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{couponError}</Text>}
+                  {discountCode ? (
+                    <View style={styles.couponCard}>
+                      <View style={styles.couponLeft}>
+                        <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.primary} />
+                        <View>
+                          <Text style={styles.couponCode}>{discountCode}</Text>
+                          <Text style={styles.couponSuccess}>Applied successfully!</Text>
+                        </View>
+                      </View>
+                      <TouchableOpacity onPress={removeCoupon}>
+                        <Text style={styles.couponRemove}>Remove</Text>
+                      </TouchableOpacity>
                     </View>
+                  ) : (
+                    <View style={styles.couponInputCard}>
+                      <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.textMuted} />
+                      <TextInput
+                        style={[styles.couponPlaceholder, { color: colors.text, padding: 0 }]}
+                        placeholder="Enter discount code"
+                        placeholderTextColor={colors.textMuted}
+                        value={couponInput}
+                        onChangeText={setCouponInput}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                      />
+                      <TouchableOpacity style={styles.applyButton} onPress={applyCoupon} disabled={couponBusy}>
+                        <Text style={styles.applyButtonText}>{couponBusy ? '…' : 'Apply'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ),
+              totals: cartItems.length > 0 && (
+                <View style={styles.section}>
+                  <View style={styles.priceRow}>
+                    <Text style={styles.priceLabel}>Subtotal</Text>
+                    <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
                   </View>
-                  <TouchableOpacity onPress={removeCoupon}>
-                    <Text style={styles.couponRemove}>Remove</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.couponInputCard}>
-                  <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.textMuted} />
-                  <TextInput
-                    style={[styles.couponPlaceholder, { color: colors.text, padding: 0 }]}
-                    placeholder="Enter discount code"
-                    placeholderTextColor={colors.textMuted}
-                    value={couponInput}
-                    onChangeText={setCouponInput}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                  />
-                  <TouchableOpacity style={styles.applyButton} onPress={applyCoupon} disabled={couponBusy}>
-                    <Text style={styles.applyButtonText}>{couponBusy ? '…' : 'Apply'}</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          )}
-
-          {/* Price Breakdown */}
-          {cartItems.length > 0 && (
-            <View style={styles.section}>
-              <View style={styles.priceRow}>
-                <Text style={styles.priceLabel}>Subtotal</Text>
-                <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
-              </View>
-              {discountCode && discount > 0 && (
-                <View style={styles.priceRow}>
-                  <Text style={styles.priceLabel}>Discount ({discountCode})</Text>
-                  <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
-                </View>
-              )}
-              <View style={styles.priceRow}>
-                <Text style={styles.priceLabel}>Delivery</Text>
-                {deliveryFee === 0 ? (
-                  <View style={styles.freeBadge}>
-                    <Text style={styles.freeText}>{store.cartDeliveryLabel}</Text>
+                  {discountCode && discount > 0 && (
+                    <View style={styles.priceRow}>
+                      <Text style={styles.priceLabel}>Discount ({discountCode})</Text>
+                      <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
+                    </View>
+                  )}
+                  <View style={styles.priceRow}>
+                    <Text style={styles.priceLabel}>Delivery</Text>
+                    {deliveryFee === 0 ? (
+                      <View style={styles.freeBadge}>
+                        <Text style={styles.freeText}>{store.cartDeliveryLabel}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.priceValue}>
+                        {deliveryFee === null ? 'Shown at checkout' : formatPrice(deliveryFee, currency)}
+                      </Text>
+                    )}
                   </View>
-                ) : (
-                  <Text style={styles.priceValue}>
-                    {deliveryFee === null ? 'Shown at checkout' : formatPrice(deliveryFee, currency)}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Total</Text>
-                <Text style={styles.totalValue}>{formatPrice(total, currency)}</Text>
-              </View>
-            </View>
-          )}
+                  <View style={styles.totalRow}>
+                    <Text style={styles.totalLabel}>Total</Text>
+                    <Text style={styles.totalValue}>{formatPrice(total, currency)}</Text>
+                  </View>
+                </View>
+              ),
+            }}
+          />
         </View>
       </ScrollView>
 

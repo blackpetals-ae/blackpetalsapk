@@ -5,6 +5,7 @@
 import { DEFAULT_CONTROLS, parseControls, type AppControls } from './appControls';
 import { EMIRATES, PICKUP_SHOPS } from './delivery';
 import { DEFAULT_SECTIONS, parseHome, type HomeSection } from './homeLayout';
+import { parsePages, type AppPages } from './pages';
 import { bool, list, obj, str } from './parse';
 import { shopifyFetch } from './shopify';
 
@@ -20,7 +21,9 @@ export type PickupShop = {
 export type AppConfig = AppControls & {
   /** False until something has been published in the Studio. */
   saved: boolean;
+  /** The home screen. */
   sections: HomeSection[];
+  pages: AppPages;
   /** Null means the website's two-hour slots. */
   timeSlots: string[] | null;
   emirates: string[];
@@ -32,6 +35,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   ...DEFAULT_CONTROLS,
   saved: false,
   sections: DEFAULT_SECTIONS,
+  pages: parsePages(null),
   timeSlots: null,
   emirates: EMIRATES,
   pickupEnabled: true,
@@ -71,6 +75,7 @@ export function parseConfig(value: unknown): AppConfig {
     ...parseControls(saved),
     saved: true,
     sections: parseHome(saved.home),
+    pages: parsePages(saved.pages),
     timeSlots: parseSlots(saved.timeSlots),
     emirates: emirates.length ? emirates : EMIRATES,
     pickupEnabled: bool(saved.pickupEnabled, true),
