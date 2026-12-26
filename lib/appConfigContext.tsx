@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { DEFAULT_CONFIG, fetchConfig, type AppConfig } from './appConfig';
+import { expireShopData, shopDataLoaded } from './shopify';
 
 type AppConfigValue = {
   config: AppConfig;
@@ -10,12 +11,17 @@ type AppConfigValue = {
   ready: boolean;
   /** Reads the settings again. Gives the last known ones when that fails. */
   refresh: () => Promise<AppConfig>;
+  /** Reads the settings and everything on screen from Shopify again. */
+  refreshAll: () => Promise<void>;
+  /** Goes up with each refreshAll. Effects that load shop data depend on it. */
+  refreshCount: number;
 };
 
 const AppConfigContext = createContext<AppConfigValue | null>(null);
 
 const MAX_WAIT_MS = 4000;
 const STALE_AFTER_MS = 60 * 1000;
+const MAX_REFRESH_MS = 15 * 1000;
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -38,6 +44,25 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
     return latest.current;
   }, []);
 
+  const [refreshCount, setRefreshCount] = useState(0);
+  const waiting = useRef<(() => void)[]>([]);
+
+  const refreshAll = useCallback(async () => {
+    // Settings first: they decide which collections the screens load.
+    await refresh();
+    expireShopData();
+    await new Promise<void>(resolve => {
+      waiting.current.push(resolve);
+      setRefreshCount(n => n + 1);
+    });
+  }, [refresh]);
+
+  // Runs after the same effect in every screen, so their loading has started by now.
+  useEffect(() => {
+    const done = waiting.current.splice(0);
+    if (done.length) Promise.race([shopDataLoaded(), wait(MAX_REFRESH_MS)]).then(() => done.forEach(resolve => resolve()));
+  }, [refreshCount]);
+
   useEffect(() => {
     refresh().then(() => setReady(true));
     // Pick up new settings when the customer comes back to the app.
@@ -47,7 +72,7 @@ export function AppConfigProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [refresh]);
 
-  const value = useMemo(() => ({ config, ready, refresh }), [config, ready, refresh]);
+  const value = useMemo(() => ({ config, ready, refresh, refreshAll, refreshCount }), [config, ready, refresh, refreshAll, refreshCount]);
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;
 }
 

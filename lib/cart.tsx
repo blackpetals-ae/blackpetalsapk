@@ -4,7 +4,9 @@
 // this file invents an amount. Every line item carries the currency code that
 // Shopify returned for that product so the UI can never mislabel it.
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppConfig } from './appConfigContext';
+import { getVariantPrices } from './shopify';
 
 export type CartAddOn = {
   id: string;
@@ -59,6 +61,28 @@ function makeLineId(productId: string, size: string, addOns: CartAddOn[], messag
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [discountCode, setDiscountCode] = useState('');
+
+  // After a pull to refresh, show what Shopify charges now for what is already in the cart.
+  const { refreshCount } = useAppConfig();
+  const latestItems = useRef(items);
+  useEffect(() => {
+    latestItems.current = items;
+  }, [items]);
+  useEffect(() => {
+    const ids = [...new Set(latestItems.current.flatMap(i => [i.variantId, ...i.addOns.map(a => a.variantId)]))].filter(Boolean);
+    if (!refreshCount || !ids.length) return;
+    getVariantPrices(ids)
+      .then(prices =>
+        setItems(prev =>
+          prev.map(i => ({
+            ...i,
+            price: prices.get(i.variantId) ?? i.price,
+            addOns: i.addOns.map(a => ({ ...a, price: prices.get(a.variantId) ?? a.price })),
+          })),
+        ),
+      )
+      .catch(err => console.warn('[shopify] cart prices failed:', String(err)));
+  }, [refreshCount]);
 
   const addItem = useCallback((item: Omit<CartItem, 'lineId'>) => {
     const lineId = makeLineId(item.productId, item.size, item.addOns, item.message);
