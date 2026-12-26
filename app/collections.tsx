@@ -20,6 +20,8 @@ import {
   type CollectionGroup,
   type ShopifyCollection,
 } from '../lib/shopify';
+import { collectionName } from '../lib/appConfig';
+import { useAppConfig } from '../lib/appConfigContext';
 
 const { width } = Dimensions.get('window');
 const GAP = 12;
@@ -48,6 +50,7 @@ export default function CollectionsScreen() {
   const { type: rawType } = useLocalSearchParams<{ type?: string }>();
   const type = (rawType === 'occasions' || rawType === 'seasonal' ? rawType : 'all') as keyof typeof TITLES;
 
+  const { config } = useAppConfig();
   const [groups, setGroups] = useState<CollectionGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +61,11 @@ export default function CollectionsScreen() {
     setError(null);
     const load: Promise<CollectionGroup[]> =
       type === 'all'
-        ? getCollections().then(items => [{ title: '', items }])
-        : getCollectionGroups(type);
+        ? getCollections().then(all => [{ title: '', items: all.map(c => ({ ...c, name: collectionName(config, c) })) }])
+        : getCollectionGroups(
+            type === 'occasions' ? config.collections.occasionGroups : config.collections.seasonalGroups,
+            config.collections.nameOverrides,
+          );
     load
       .then(data => mounted && setGroups(data))
       .catch(err => mounted && setError(err.message ?? 'Failed to load collections'))
@@ -67,7 +73,7 @@ export default function CollectionsScreen() {
     return () => {
       mounted = false;
     };
-  }, [type]);
+  }, [type, config]);
 
   const open = (c: ShopifyCollection) =>
     router.push({ pathname: '/category', params: { handle: c.handle, name: c.name } });

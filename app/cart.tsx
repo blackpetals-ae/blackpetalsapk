@@ -20,6 +20,7 @@ import { getAddOns, type AddOnDef } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
+import { useAppConfig } from '../lib/appConfigContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -76,16 +77,19 @@ export default function CartScreen() {
     itemCount,
     currency,
   } = useCart();
+  const { store, product: settings } = useAppConfig().config;
+  const { addOnsEnabled, addOnsCollection } = settings;
   const [balloons, setBalloons] = useState<AddOnDef[]>([]);
   useEffect(() => {
+    if (!addOnsEnabled) return;
     let mounted = true;
-    getAddOns()
+    getAddOns(addOnsCollection)
       .then(list => mounted && setBalloons(list))
       .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [addOnsEnabled, addOnsCollection]);
   const { token } = useAuth();
   const { discountCode, setDiscountCode, items: allItems } = useCart();
   const [couponInput, setCouponInput] = useState('');
@@ -250,9 +254,9 @@ export default function CartScreen() {
           </View>
 
           {/* Add Balloons - Add-ons */}
-          {cartItems.length > 0 && (
+          {cartItems.length > 0 && addOnsEnabled && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Complete Your Bouquet</Text>
+              <Text style={styles.sectionTitle}>{settings.cartAddOnsTitle}</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -293,8 +297,8 @@ export default function CartScreen() {
             </View>
           )}
 
-          {/* Coupon Section */}
-          {cartItems.length > 0 && (
+          {/* Coupon Section. A code that is already applied stays visible, so it can be removed. */}
+          {cartItems.length > 0 && (store.couponsEnabled || !!discountCode) && (
             <View style={styles.section}>
               <Text style={styles.couponLabel}>Discount code</Text>
               {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{couponError}</Text>}
@@ -348,7 +352,7 @@ export default function CartScreen() {
                 <Text style={styles.priceLabel}>Delivery</Text>
                 {deliveryFee === 0 ? (
                   <View style={styles.freeBadge}>
-                    <Text style={styles.freeText}>FREE</Text>
+                    <Text style={styles.freeText}>{store.cartDeliveryLabel}</Text>
                   </View>
                 ) : (
                   <Text style={styles.priceValue}>
@@ -368,12 +372,18 @@ export default function CartScreen() {
       {/* Bottom Checkout Bar */}
       {cartItems.length > 0 && (
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + verticalScale(16) }]}>
+          {!store.ordersOpen && <Text style={styles.closedMessage}>{store.closedMessage}</Text>}
           <View style={styles.bottomBarContent}>
             <View style={styles.totalPayContainer}>
               <Text style={styles.totalPayLabel}>TOTAL PAY</Text>
               <Text style={styles.totalPayValue}>{formatPrice(total, currency)}</Text>
             </View>
-            <TouchableOpacity style={styles.checkoutButton} activeOpacity={0.9} onPress={handleCheckout}>
+            <TouchableOpacity
+              style={[styles.checkoutButton, !store.ordersOpen && { opacity: 0.4 }]}
+              activeOpacity={0.9}
+              disabled={!store.ordersOpen}
+              onPress={handleCheckout}
+            >
               <LinearGradient
                 colors={['#d60407', '#ef4a4c']}
                 start={{ x: 0, y: 0 }}
@@ -392,6 +402,11 @@ export default function CartScreen() {
 }
 
 const styles = StyleSheet.create({
+  closedMessage: {
+    color: colors.primary,
+    fontWeight: '600',
+    marginBottom: verticalScale(10),
+  },
   container: {
     flex: 1,
   },

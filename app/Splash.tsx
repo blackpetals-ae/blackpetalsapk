@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuth } from '../lib/auth';
+import { useAppConfig } from '../lib/appConfigContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -33,6 +34,7 @@ export default function SplashScreen() {
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
 
   const { token } = useAuth();
+  const { brand } = useAppConfig().config;
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
 
@@ -131,8 +133,8 @@ export default function SplashScreen() {
 
         {/* Typography Section */}
         <View style={styles.textContainer}>
-          <Text style={styles.title}>Black Petals Flowers</Text>
-          <Text style={styles.tagline}>Happiness Delivered Fresh</Text>
+          <Text style={styles.title}>{brand.appName}</Text>
+          <Text style={styles.tagline}>{brand.splashTagline}</Text>
         </View>
       </Animated.View>
 
@@ -158,7 +160,7 @@ export default function SplashScreen() {
               style={styles.loaderIcon}
             />
           </View>
-          <Text style={styles.loadingText}>Arranging your blooms...</Text>
+          <Text style={styles.loadingText}>{brand.splashLoading}</Text>
         </View>
 
         {/* Version Number */}

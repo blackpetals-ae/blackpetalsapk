@@ -1,7 +1,8 @@
 // Delivery rules shared by the product page, cart and checkout. They mirror the
 // website's product form (theme snippet add-to-cart-button.liquid), so the shop
 // team reads app orders exactly like website orders. If the website's slots or
-// pickup shops change, change them here too.
+// pickup shops change, change them here too. The App Studio can override some of
+// them (see lib/appConfig.ts).
 
 export type DeliveryType = 'Delivery' | 'Pickup';
 
@@ -10,14 +11,17 @@ export const MESSAGE_MAX = 200;
 
 // ---- Pickup shops ----------------------------------------------------------
 
-/** `name` is the website's exact wording; `locationId` is the Shopify location it belongs to. */
+/**
+ * `name` is the website's exact wording; `locationId` is the Shopify location it belongs
+ * to. `branchId` and `studioName` are the shop's id and starting name in the App Studio.
+ */
 export const PICKUP_SHOPS = [
-  { name: 'Black Petals Liwan', locationId: 'gid://shopify/Location/67445948474' },
-  { name: 'Black Petals DIP', locationId: 'gid://shopify/Location/68256038970' },
-  { name: 'Black Petals Al Wasl', locationId: 'gid://shopify/Location/66461007930' },
-  { name: 'Black Petals Sharjah', locationId: 'gid://shopify/Location/67446112314' },
-  { name: 'Black Petals Abu Dhabi', locationId: 'gid://shopify/Location/68256202810' },
-  { name: 'Black Petal Al Ain', locationId: 'gid://shopify/Location/68256268346' },
+  { name: 'Black Petals Liwan', locationId: 'gid://shopify/Location/67445948474', branchId: 'liwan', studioName: 'Liwan Shop' },
+  { name: 'Black Petals DIP', locationId: 'gid://shopify/Location/68256038970', branchId: 'dip', studioName: 'DIP Shop' },
+  { name: 'Black Petals Al Wasl', locationId: 'gid://shopify/Location/66461007930', branchId: 'al-wasl', studioName: 'Al Wasl Shop' },
+  { name: 'Black Petals Sharjah', locationId: 'gid://shopify/Location/67446112314', branchId: 'sharjah', studioName: 'Sharjah Shop' },
+  { name: 'Black Petals Abu Dhabi', locationId: 'gid://shopify/Location/68256202810', branchId: 'abu-dhabi', studioName: 'Abu Dhabi Shop' },
+  { name: 'Black Petal Al Ain', locationId: 'gid://shopify/Location/68256268346', branchId: 'al-ain', studioName: 'Al Ain Shop' },
 ];
 
 // ---- Emirates --------------------------------------------------------------
@@ -85,13 +89,33 @@ const SLOT_HOURS = [
 
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h % 24 >= 12 ? 'PM' : 'AM'}`;
 
+/** Today's date in the UAE, as "YYYY-MM-DD". */
+export const uaeDate = (now = Date.now()) => new Date(now + UAE_OFFSET_MS).toISOString().slice(0, 10);
+
+/** Start hour of a slot typed in the App Studio, like "9 AM – 1 PM" or "14:00 - 16:00". */
+function startHour(slot: string): number | null {
+  const m = slot.match(/^\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?/i);
+  if (!m || Number(m[1]) > 23) return null;
+  const minutes = Number(m[2] ?? 0) / 60;
+  if (m[3]) return (Number(m[1]) % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0) + minutes;
+  // "9 – 11 AM" doesn't say which half of the day it starts in.
+  return m[2] && !/[ap]m/i.test(slot) ? Number(m[1]) + minutes : null;
+}
+
 /**
- * Slots still open for a "YYYY-MM-DD" date, in the website's wording. For today the
- * slot must start at least one hour from now, counted from the start of the hour.
+ * Slots still open for a "YYYY-MM-DD" date: the website's, in its wording, unless
+ * `custom` ones were set in the App Studio. For today the slot must start at least one
+ * hour from now, counted from the start of the hour.
  */
-export function slotsFor(date: string, now = Date.now()): string[] {
+export function slotsFor(date: string, custom: string[] | null = null, now = Date.now()): string[] {
   const midnight = Date.parse(`${date}T00:00:00Z`);
   const earliest = Math.floor((now + UAE_OFFSET_MS) / HOUR_MS) * HOUR_MS + HOUR_MS;
+  if (custom) {
+    return custom.filter(slot => {
+      const start = startHour(slot);
+      return start === null || midnight + start * HOUR_MS >= earliest;
+    });
+  }
   const nextDay = WEEKDAYS[new Date(midnight + DAY_MS).getUTCDay()];
   return SLOT_HOURS.filter(([start]) => midnight + start * HOUR_MS >= earliest).map(
     ([start, end]) => `${hourLabel(start)} - ${hourLabel(end)}${end === 24 ? ` (${nextDay})` : ''}`,
@@ -100,14 +124,27 @@ export function slotsFor(date: string, now = Date.now()): string[] {
 
 export type DeliveryDay = { value: string; label: string; sub: string };
 
-/** The next `count` days that still have an open slot, starting from today in the UAE. */
-export function deliveryDays(count: number, now = Date.now()): DeliveryDay[] {
+export type DayRules = {
+  daysAhead: number;
+  sameDayEnabled: boolean;
+  /** "HH:MM" in UAE time after which today can't be chosen, or empty. */
+  sameDayCutoff: string;
+  blockedDates: string[];
+};
+
+/**
+ * The days a customer can choose, starting from today in the UAE. Empty when the rules
+ * leave none.
+ */
+export function deliveryDays(rules: DayRules, slots: string[] | null = null, now = Date.now()): DeliveryDay[] {
   const today = Math.floor((now + UAE_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const time = new Date(now + UAE_OFFSET_MS).toISOString().slice(11, 16);
+  const sameDay = rules.sameDayEnabled && (!rules.sameDayCutoff || time < rules.sameDayCutoff);
   const days: DeliveryDay[] = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = sameDay ? 0 : 1; i < rules.daysAhead; i++) {
     const d = new Date(today + i * DAY_MS);
     const value = d.toISOString().slice(0, 10);
-    if (!slotsFor(value, now).length) continue;
+    if (rules.blockedDates.includes(value) || !slotsFor(value, slots, now).length) continue;
     days.push({
       value,
       label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WEEKDAYS[d.getUTCDay()],

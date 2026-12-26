@@ -7,15 +7,31 @@ import * as Updates from 'expo-updates';
 import { useAuth } from '../lib/auth';
 import { deleteAddress } from '../lib/account';
 import { APP_VERSION } from '../lib/changelog';
+import { useAppConfig } from '../lib/appConfigContext';
+import { openUrl, supportUrls } from '../lib/links';
 
 const primary = '#d60407';
 const text = '#1c0d15';
 const muted = '#6b7280';
 
+const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => (
+  <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
+    <View style={styles.rowIcon}>
+      <MaterialIcons name={icon} size={22} color={primary} />
+    </View>
+    <Text style={styles.rowLabel}>{label}</Text>
+    {!!value && <Text style={{ color: muted, marginRight: 4 }}>{value}</Text>}
+    <MaterialIcons name="chevron-right" size={22} color="#cbd5e1" />
+  </TouchableOpacity>
+);
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { customer, token, signOut, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
+  const { support } = useAppConfig().config;
+  const contact = supportUrls(support);
+  const instagram = support.instagram && `https://instagram.com/${encodeURIComponent(support.instagram)}`;
 
   const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() : '';
   const initial = (name || customer?.email || '?').charAt(0).toUpperCase();
@@ -46,17 +62,6 @@ export default function ProfileScreen() {
     await signOut();
     router.replace('/signin');
   };
-
-  const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
-      <View style={styles.rowIcon}>
-        <MaterialIcons name={icon} size={22} color={primary} />
-      </View>
-      <Text style={styles.rowLabel}>{label}</Text>
-      {!!value && <Text style={{ color: muted, marginRight: 4 }}>{value}</Text>}
-      <MaterialIcons name="chevron-right" size={22} color="#cbd5e1" />
-    </TouchableOpacity>
-  );
 
   return (
     <View style={{ flex: 1, backgroundColor: '#fafafa' }}>
@@ -132,10 +137,25 @@ export default function ProfileScreen() {
           </View>
         )}
 
+        {!!(contact.whatsapp || contact.phone || contact.email || instagram) && (
+          <>
+            <Text style={styles.section}>Contact us</Text>
+            <View style={styles.card}>
+              {!!contact.whatsapp && <Row icon="chat" label="WhatsApp" onPress={() => openUrl(contact.whatsapp)} />}
+              {!!contact.phone && <Row icon="phone" label="Call us" value={support.phone} onPress={() => openUrl(contact.phone)} />}
+              {!!contact.email && <Row icon="mail-outline" label="Email" value={support.email} onPress={() => openUrl(contact.email)} />}
+              {!!instagram && <Row icon="photo-camera" label="Instagram" value={`@${support.instagram}`} onPress={() => openUrl(instagram)} />}
+            </View>
+          </>
+        )}
+
         <Text style={styles.section}>About</Text>
         <View style={styles.card}>
           <Row icon="history" label="Update log" value={`v${APP_VERSION}`} onPress={() => router.push('/updatelog')} />
-          <Row icon="policy" label="Terms & privacy" onPress={() => Linking.openURL('https://blackpetals.ae/policies/privacy-policy')} />
+          {!!support.privacyUrl && (
+            <Row icon="policy" label={support.termsUrl ? 'Privacy policy' : 'Terms & privacy'} onPress={() => openUrl(support.privacyUrl)} />
+          )}
+          {!!support.termsUrl && <Row icon="description" label="Terms of service" onPress={() => openUrl(support.termsUrl)} />}
         </View>
         <Text style={styles.build}>
           Version {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}

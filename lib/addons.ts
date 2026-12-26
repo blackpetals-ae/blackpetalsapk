@@ -1,5 +1,5 @@
-// Add-ons are the products in the Shopify "Balloons" collection, so names,
-// photos and prices always match the store.
+// Add-ons are the products of one Shopify collection ("Balloons" unless the App Studio
+// says otherwise), so names, photos and prices always match the store.
 
 import { getProductsByCollection } from './shopify';
 
@@ -12,10 +12,8 @@ export type AddOnDef = {
   image: string;
 };
 
-export const ADD_ON_COLLECTION = 'balloons';
-
-export async function getAddOns(): Promise<AddOnDef[]> {
-  const products = await getProductsByCollection(ADD_ON_COLLECTION);
+export async function getAddOns(collection: string): Promise<AddOnDef[]> {
+  const products = await getProductsByCollection(collection);
   return products.map(p => ({
     id: p.id,
     variantId: p.variantId,

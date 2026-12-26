@@ -5,6 +5,7 @@ import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../lib/auth';
+import { useAppConfig } from '../lib/appConfigContext';
 import { CLIENT_ID } from '../lib/customerAuth';
 
 const primary = '#d60407';
@@ -12,6 +13,7 @@ const primary = '#d60407';
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
+  const { brand } = useAppConfig().config;
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +35,8 @@ export default function SignInScreen() {
     <View style={[styles.container, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.logo}>
         <MaterialCommunityIcons name="flower-tulip" size={56} color={primary} />
-        <Text style={styles.brand}>Black Petals Flowers</Text>
-        <Text style={styles.tagline}>Where every bouquet tells a story</Text>
+        <Text style={styles.brand}>{brand.appName}</Text>
+        <Text style={styles.tagline}>{brand.signinTagline}</Text>
       </View>
 
       <View style={styles.card}>
