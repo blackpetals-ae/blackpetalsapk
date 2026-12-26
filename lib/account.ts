@@ -3,6 +3,7 @@
 import { shopifyFetch, thumb } from './shopify';
 import { customerQuery } from './customerAuth';
 import type { CartItem } from './cart';
+import { PICKUP_SHOPS, emirateCode, normalizePhone, type DeliveryType } from './delivery';
 
 // ---- Types -----------------------------------------------------------------
 
@@ -14,7 +15,7 @@ export type Address = {
   address1: string;
   address2?: string;
   city: string;
-  province?: string;
+  province?: string; // emirate name or Shopify code
   zip?: string;
   country: string; // e.g. "United Arab Emirates"
 };
@@ -116,11 +117,11 @@ function caAddressInput(a: Address) {
   return {
     firstName: a.firstName,
     lastName: a.lastName,
-    phoneNumber: a.phone || undefined,
+    phoneNumber: normalizePhone(a.phone) ?? undefined,
     address1: a.address1,
     address2: a.address2 || undefined,
     city: a.city,
-    zoneCode: a.province || undefined,
+    zoneCode: emirateCode(a.province),
     zip: a.zip || undefined,
     territoryCode: 'AE',
   };
@@ -172,6 +173,17 @@ export async function deleteAddress(token: string, id: string) {
 
 // ---- Orders ----------------------------------------------------------------
 
+// The website and the app put the delivery details on each line; app versions up to
+// 1.1.0 put them on the order. Read both, so every order shows its delivery details.
+function orderAttributes(o: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  const lines: any[] = o.lineItems?.nodes ?? [];
+  for (const a of [...(o.customAttributes ?? []), ...lines.flatMap(l => l.customAttributes ?? [])]) {
+    if (a.value && !out[a.key]) out[a.key] = a.value;
+  }
+  return out;
+}
+
 export async function getOrders(token: string): Promise<OrderSummary[]> {
   const data = await customerQuery<any>(
     token,
@@ -183,7 +195,7 @@ export async function getOrders(token: string): Promise<OrderSummary[]> {
             totalPrice { amount currencyCode }
             customAttributes { key value }
             shippingAddress { address1 city }
-            lineItems(first: 10) { nodes { title quantity image { url } } }
+            lineItems(first: 10) { nodes { title quantity image { url } customAttributes { key value } } }
             fulfillments(first: 5) { nodes { status trackingInformation { company number url } } }
           }
         }
@@ -205,7 +217,7 @@ export async function getOrders(token: string): Promise<OrderSummary[]> {
       statusUrl: o.statusPageUrl ?? '',
       total: parseFloat(o.totalPrice.amount),
       currency: o.totalPrice.currencyCode,
-      attributes: Object.fromEntries((o.customAttributes ?? []).map((a: any) => [a.key, a.value])),
+      attributes: orderAttributes(o),
       shippingAddress: [o.shippingAddress?.address1, o.shippingAddress?.city].filter(Boolean).join(', '),
       items: (o.lineItems?.nodes ?? []).map((n: any) => ({
         title: n.title,
@@ -225,11 +237,18 @@ export async function getOrders(token: string): Promise<OrderSummary[]> {
 
 // ---- Cart / checkout --------------------------------------------------------
 
+/** The parts of a cart item that Shopify needs. */
+export type OrderItem = Pick<CartItem, 'variantId' | 'name' | 'quantity' | 'message' | 'addOns'>;
+
 export type CheckoutInput = {
-  items: CartItem[];
+  items: OrderItem[];
   discountCodes?: string[];
   customerEmail?: string;
+  /** Where to deliver. Leave out for pickup. */
   address?: Address;
+  deliveryType?: DeliveryType;
+  /** One of PICKUP_SHOPS, by name. */
+  pickupLocation?: string;
   deliveryDate?: string;
   deliveryTime?: string;
   recipientName?: string;
@@ -242,61 +261,90 @@ export type ShopifyCart = {
   total: number;
   currency: string;
   codes: { code: string; applicable: boolean }[];
-  /** Delivery choices Shopify offers for the address (needs an address on the cart). */
-  deliveryOptions: { title: string; cost: number }[];
+  /** Cheapest delivery to the address. Null when Shopify offered none (or no address was given). */
+  deliveryFee: number | null;
 };
 
-// Each product line carries the personal message as a line property; balloon
-// add-ons become their own real line items (so stock and price are Shopify's).
-function buildLines(items: CartItem[]) {
-  const lines: any[] = [];
+type Attribute = { key: string; value: string };
+
+function attributeList(entries: [string, string | undefined][]): Attribute[] {
+  return entries.flatMap(([key, value]) => (value ? [{ key, value }] : []));
+}
+
+// Every line carries the delivery details under the website's own names, because that
+// is where the shop team looks for them. Balloon add-ons become their own real line
+// items (so stock and price are Shopify's).
+function buildLines(input: CheckoutInput) {
+  const delivery = attributeList([
+    ['Delivery Type', input.deliveryType],
+    ['Pickup Location', input.pickupLocation],
+    ['Delivery Date', input.deliveryDate],
+    ['Delivery Time', input.deliveryTime],
+  ]);
+  const lines: { merchandiseId: string; quantity: number; attributes: Attribute[] }[] = [];
   const addonQty = new Map<string, number>();
-  for (const item of items) {
+  for (const item of input.items) {
     if (!item.variantId) throw new Error(`"${item.name}" can't be ordered right now.`);
     lines.push({
       merchandiseId: item.variantId,
       quantity: item.quantity,
-      attributes: item.message ? [{ key: 'Message', value: item.message }] : undefined,
+      attributes: [...delivery, ...attributeList([['Message Card', item.message]])],
     });
     for (const a of item.addOns) {
       addonQty.set(a.variantId, (addonQty.get(a.variantId) ?? 0) + item.quantity);
     }
   }
-  for (const [merchandiseId, quantity] of addonQty) lines.push({ merchandiseId, quantity });
+  for (const [merchandiseId, quantity] of addonQty) lines.push({ merchandiseId, quantity, attributes: delivery });
   return lines;
 }
 
+// The store also has a free shipping rate called "*Store Pickup*", so the name has to be
+// checked as well as the method.
+function cheapestDelivery(cart: any): number | null {
+  const costs = (cart.deliveryGroups?.edges ?? [])
+    .flatMap((g: any) => g.node.deliveryOptions)
+    .filter((o: any) => ['SHIPPING', 'LOCAL'].includes(o.deliveryMethodType) && !/pick\s*-?up/i.test(o.title ?? ''))
+    .map((o: any) => parseFloat(o.estimatedCost.amount));
+  return costs.length ? Math.min(...costs) : null;
+}
+
 export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCart> {
-  const attributes: { key: string; value: string }[] = [];
-  const add = (key: string, value?: string) => value && attributes.push({ key, value });
-  add('Delivery Date', input.deliveryDate);
-  add('Delivery Time', input.deliveryTime);
-  add('Recipient Name', input.recipientName);
-  add('Recipient Phone', input.recipientPhone);
-  if (input.address) {
-    add('Delivery Address', [input.address.address1, input.address.address2, input.address.city].filter(Boolean).join(', '));
-  }
+  const a = input.address;
+  const attributes = attributeList([
+    ['Recipient Name', input.recipientName],
+    ['Recipient Phone', input.recipientPhone],
+    ['Delivery Address', a && [a.address1, a.address2, a.city].filter(Boolean).join(', ')],
+  ]);
 
   const buyerIdentity: any = { countryCode: 'AE' };
   if (input.customerEmail) buyerIdentity.email = input.customerEmail;
-  if (input.address) {
-    const a = input.address;
-    buyerIdentity.deliveryAddressPreferences = [
+  if (input.deliveryType === 'Pickup') {
+    const shop = PICKUP_SHOPS.find(s => s.name === input.pickupLocation);
+    buyerIdentity.preferences = {
+      delivery: { deliveryMethod: ['PICK_UP'], pickupHandle: shop ? [shop.locationId] : undefined },
+    };
+  }
+
+  const delivery = a && {
+    addresses: [
       {
-        deliveryAddress: {
-          firstName: a.firstName,
-          lastName: a.lastName,
-          phone: a.phone,
-          address1: a.address1,
-          address2: a.address2 || undefined,
-          city: a.city,
-          province: a.province || undefined,
-          zip: a.zip || undefined,
-          country: 'AE',
+        selected: true,
+        address: {
+          deliveryAddress: {
+            firstName: a.firstName || undefined,
+            lastName: a.lastName || undefined,
+            phone: normalizePhone(a.phone) ?? undefined,
+            address1: a.address1 || undefined,
+            address2: a.address2 || undefined,
+            city: a.city,
+            provinceCode: emirateCode(a.province),
+            zip: a.zip || undefined,
+            countryCode: 'AE',
+          },
         },
       },
-    ];
-  }
+    ],
+  };
 
   const data = await shopifyFetch<any>(
     `mutation($input: CartInput!) {
@@ -305,17 +353,20 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
           checkoutUrl
           cost { subtotalAmount { amount } totalAmount { amount currencyCode } }
           discountCodes { code applicable }
-          deliveryGroups(first: 3) { edges { node { deliveryOptions { title estimatedCost { amount } } } } }
+          deliveryGroups(first: 3) {
+            edges { node { deliveryOptions { title deliveryMethodType estimatedCost { amount } } } }
+          }
         }
         userErrors { message }
       }
     }`,
     {
       input: {
-        lines: buildLines(input.items),
+        lines: buildLines(input),
         attributes,
         discountCodes: input.discountCodes?.length ? input.discountCodes : undefined,
         buyerIdentity,
+        delivery,
       },
     },
   );
@@ -327,8 +378,33 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
     total: parseFloat(c.cost.totalAmount.amount),
     currency: c.cost.totalAmount.currencyCode,
     codes: c.discountCodes ?? [],
-    deliveryOptions: (c.deliveryGroups?.edges ?? []).flatMap((g: any) =>
-      g.node.deliveryOptions.map((o: any) => ({ title: o.title, cost: parseFloat(o.estimatedCost.amount) })),
-    ),
+    deliveryFee: cheapestDelivery(c),
   };
+}
+
+/**
+ * What delivery costs for these items, asked from Shopify so the app follows the store's
+ * own rates. Null when it can't be told. Uses Dubai unless another emirate is given.
+ */
+export async function getDeliveryFee(
+  items: OrderItem[],
+  discountCodes: string[] = [],
+  emirate = 'Dubai',
+): Promise<number | null> {
+  if (!items.length) return null;
+  try {
+    const address: Address = {
+      firstName: '',
+      lastName: '',
+      phone: '',
+      address1: '',
+      city: emirate,
+      province: emirate,
+      country: 'United Arab Emirates',
+    };
+    return (await createShopifyCart({ items, discountCodes, address })).deliveryFee;
+  } catch (e) {
+    console.warn('[shopify] delivery fee failed:', String(e));
+    return null;
+  }
 }

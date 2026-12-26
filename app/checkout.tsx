@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Alert,
-  Linking,
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +15,9 @@ import { router } from 'expo-router';
 import { useCart } from '../lib/cart';
 import { useAuth } from '../lib/auth';
 import { formatPrice } from '../lib/shopify';
-import { createShopifyCart, getOrders, saveAddress, type Address } from '../lib/account';
+import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address } from '../lib/account';
+import { EMIRATES, PICKUP_SHOPS, deliveryDays, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
+import { findNewOrder, getPendingPayment, openPaymentPage, setPendingPayment, type PendingPayment } from '../lib/payment';
 
 const colors = {
   primary: '#d60407',
@@ -27,25 +27,6 @@ const colors = {
   muted: '#6b7280',
   border: '#e5e7eb',
 };
-
-// Edit these to match the store's real delivery windows.
-const TIME_SLOTS = ['9 AM – 1 PM', '1 PM – 5 PM', '5 PM – 9 PM'];
-const EMIRATES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'];
-
-function nextDays(n: number) {
-  const out: { value: string; label: string; sub: string }[] = [];
-  const d = new Date();
-  for (let i = 0; i < n; i++) {
-    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
-    const value = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    out.push({
-      value,
-      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : x.toLocaleDateString('en-GB', { weekday: 'short' }),
-      sub: x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-    });
-  }
-  return out;
-}
 
 const emptyAddress = (first: string, last: string, phone: string): Address => ({
   firstName: first,
@@ -62,11 +43,17 @@ const emptyAddress = (first: string, last: string, phone: string): Address => ({
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const { items, subtotal, currency, discountCode, clear, lineTotal } = useCart();
-  const { token, customer, refresh } = useAuth();
+  const { token, customer, refresh, getToken } = useAuth();
 
-  const days = useMemo(() => nextDays(14), []);
-  const [date, setDate] = useState(days[1].value);
-  const [slot, setSlot] = useState(TIME_SLOTS[0]);
+  const [type, setType] = useState<DeliveryType>('Delivery');
+  const [shop, setShop] = useState('');
+  // Worked out on every render so slots that have passed disappear.
+  const days = deliveryDays(14);
+  const [pickedDate, setDate] = useState('');
+  const [pickedSlot, setSlot] = useState('');
+  const date = days.some(d => d.value === pickedDate) ? pickedDate : days[0].value;
+  const slots = slotsFor(date);
+  const slot = slots.includes(pickedSlot) ? pickedSlot : '';
 
   const saved = customer?.addresses ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(customer?.defaultAddressId ?? saved[0]?.id ?? null);
@@ -76,86 +63,127 @@ export default function CheckoutScreen() {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [total, setTotal] = useState(subtotal);
-  const [options, setOptions] = useState<{ title: string; cost: number }[]>([]);
+  const [itemsTotal, setItemsTotal] = useState(subtotal);
+  const [fee, setFee] = useState<number | null>(null);
+  const [pending, setPending] = useState(() => getPendingPayment(customer?.id));
 
   useEffect(() => {
     if (!token) router.replace({ pathname: '/signin', params: { next: '/checkout' } });
   }, [token]);
 
-  // Ask Shopify for the real total and the delivery fees for the chosen address.
-  const chosen = adding ? undefined : saved.find(a => a.id === selectedId);
+  // Ask Shopify for the total after discounts, and for the delivery fee to the chosen emirate.
+  const emirate = adding ? form.province : saved.find(a => a.id === selectedId)?.province;
   useEffect(() => {
     if (!items.length) return;
-    createShopifyCart({ items, discountCodes: discountCode ? [discountCode] : [], address: chosen })
-      .then(c => {
-        setTotal(c.total);
-        setOptions(c.deliveryOptions);
-      })
-      .catch(() => setTotal(subtotal));
-  }, [items, discountCode, subtotal, chosen]);
+    let current = true;
+    createShopifyCart({ items, discountCodes: discountCode ? [discountCode] : [] })
+      .then(c => current && setItemsTotal(c.total))
+      .catch(() => current && setItemsTotal(subtotal));
+    return () => {
+      current = false;
+    };
+  }, [items, discountCode, subtotal]);
+  useEffect(() => {
+    let current = true;
+    getDeliveryFee(items, discountCode ? [discountCode] : [], emirate).then(f => current && setFee(f));
+    return () => {
+      current = false;
+    };
+  }, [items, discountCode, emirate]);
+
+  const pickup = type === 'Pickup';
+  const total = itemsTotal + (pickup ? 0 : fee ?? 0);
 
   const set = (k: keyof Address, v: string) => setForm(f => ({ ...f, [k]: v }));
 
-  const pay = async () => {
-    if (!token) return;
+  const remember = (p: PendingPayment | null) => {
+    setPendingPayment(p);
+    setPending(p);
+  };
+
+  // True when the order exists; the cart is then emptied and the customer sees their orders.
+  const checkPayment = async (p: PendingPayment, delays?: number[]) => {
+    if (!(await findNewOrder(p, getToken, delays))) return false;
+    remember(null);
+    clear();
+    router.replace('/myorders');
+    return true;
+  };
+
+  const openPayment = async (p: PendingPayment) => {
+    remember(p);
+    await openPaymentPage(p.checkoutUrl);
+    await checkPayment(p);
+  };
+
+  const run = async (work: () => Promise<unknown>) => {
     setError('');
-    let address: Address | undefined;
-    if (adding) {
-      if (!form.firstName.trim() || !form.phone.trim() || !form.address1.trim()) {
-        setError("Please enter the recipient's name, phone and address.");
-        return;
-      }
-    } else {
-      address = saved.find(a => a.id === selectedId);
-      if (!address) {
-        setError('Please choose a delivery address.');
-        return;
-      }
-    }
     setBusy(true);
     try {
-      if (adding) {
-        // Saved once on the customer's Shopify account, reusable for next time.
-        const id = await saveAddress(token, form, true);
-        address = { ...form, id };
-        await refresh();
-        setAdding(false);
-        setSelectedId(id);
-      }
-      const startedAt = Date.now();
-      const cart = await createShopifyCart({
-        items,
-        discountCodes: discountCode ? [discountCode] : [],
-        customerEmail: customer?.email,
-        address,
-        deliveryDate: date,
-        deliveryTime: slot,
-        recipientName: `${address!.firstName} ${address!.lastName}`.trim(),
-        recipientPhone: address!.phone,
-      });
-
-      let WebBrowser: any = null;
-      try {
-        WebBrowser = require('expo-web-browser');
-      } catch {}
-      if (WebBrowser?.openBrowserAsync) await WebBrowser.openBrowserAsync(cart.checkoutUrl);
-      else await Linking.openURL(cart.checkoutUrl);
-
-      // Back from the browser: did an order get created?
-      const orders = await getOrders(token).catch(() => []);
-      const placed = orders.some(o => new Date(o.processedAt).getTime() >= startedAt - 60_000);
-      if (placed) {
-        clear();
-        router.replace('/myorders');
-      } else {
-        Alert.alert('Payment not completed', 'Your cart is still saved. You can try again whenever you are ready.');
-      }
+      await work();
     } catch (e: any) {
-      setError(e.message ?? 'Could not start checkout.');
+      setError(e.message ?? 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const validate = (): string => {
+    if (!slot) return `Please choose a ${pickup ? 'pickup' : 'delivery'} time.`;
+    if (pickup) return shop ? '' : 'Please choose a shop to pick up from.';
+    if (!adding) return saved.some(a => a.id === selectedId) ? '' : 'Please choose a delivery address.';
+    if (!form.firstName.trim() || !form.phone.trim() || !form.address1.trim())
+      return "Please enter the recipient's name, phone and address.";
+    if (!normalizePhone(form.phone)) return 'Please check the phone number, for example 050 123 4567.';
+    return '';
+  };
+
+  const pay = async () => {
+    const problem = validate();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    await run(async () => {
+      // An earlier payment may have gone through since; never charge for it twice.
+      if (pending && (await checkPayment(pending, [0]))) return;
+
+      const accessToken = await getToken();
+      if (!accessToken) throw new Error('Please sign in again to continue.');
+
+      let address: Address | undefined;
+      if (!pickup && adding) {
+        // Saved once on the customer's Shopify account, reusable for next time.
+        const entered = { ...form, phone: normalizePhone(form.phone)! };
+        const id = await saveAddress(accessToken, entered, true);
+        address = { ...entered, id };
+        await refresh();
+        setAdding(false);
+        setSelectedId(id);
+      } else if (!pickup) {
+        address = saved.find(a => a.id === selectedId);
+      }
+      const recipient = address ?? customer;
+
+      const [cart, knownOrderIds] = await Promise.all([
+        createShopifyCart({
+          items,
+          discountCodes: discountCode ? [discountCode] : [],
+          customerEmail: customer?.email,
+          address,
+          deliveryType: type,
+          pickupLocation: pickup ? shop : undefined,
+          deliveryDate: date,
+          deliveryTime: slot,
+          recipientName: `${recipient?.firstName ?? ''} ${recipient?.lastName ?? ''}`.trim(),
+          recipientPhone: recipient?.phone,
+        }),
+        getOrders(accessToken)
+          .then(orders => orders.map(o => o.id))
+          .catch(() => null),
+      ]);
+      await openPayment({ customerId: customer?.id, checkoutUrl: cart.checkoutUrl, startedAt: Date.now(), knownOrderIds });
+    });
   };
 
   return (
@@ -169,8 +197,37 @@ export default function CheckoutScreen() {
         <View style={{ width: 40 }} />
       </View>
 
+      {pending && !busy && (
+        <View style={styles.pending}>
+          <Text style={styles.addrName}>We can&apos;t see your order yet</Text>
+          <Text style={styles.addrLine}>
+            If you have paid, please don&apos;t pay again. Your order can take a minute to appear, and Shopify emails you a
+            confirmation. If you left before paying, your cart is still saved.
+          </Text>
+          <View style={styles.wrap}>
+            <TouchableOpacity style={styles.slot} onPress={() => run(() => checkPayment(pending))}>
+              <Text style={styles.chipText}>Check again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.slot} onPress={() => run(() => openPayment(pending))}>
+              <Text style={styles.chipText}>Back to payment page</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.slot} onPress={() => router.push('/myorders')}>
+              <Text style={styles.chipText}>My orders</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120 }}>
-        <Text style={styles.h}>Delivery date</Text>
+        <View style={[styles.row, { marginBottom: 20 }]}>
+          {(['Delivery', 'Pickup'] as const).map(t => (
+            <TouchableOpacity key={t} style={[styles.slot, styles.typeChip, type === t && styles.chipActive]} onPress={() => setType(t)}>
+              <Text style={[styles.chipText, type === t && styles.chipTextActive]}>{t === 'Pickup' ? 'Pick up from a shop' : t}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.h}>{pickup ? 'Pickup' : 'Delivery'} date</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
           {days.map(d => (
             <TouchableOpacity
@@ -183,62 +240,78 @@ export default function CheckoutScreen() {
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <View style={styles.row}>
-          {TIME_SLOTS.map(t => (
+        <Text style={styles.h}>{pickup ? 'Pickup' : 'Delivery'} time</Text>
+        <View style={styles.wrap}>
+          {slots.map(t => (
             <TouchableOpacity key={t} style={[styles.slot, slot === t && styles.chipActive]} onPress={() => setSlot(t)}>
               <Text style={[styles.chipText, slot === t && styles.chipTextActive]}>{t}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={[styles.h, { marginTop: 24 }]}>Deliver to</Text>
-        {saved.map(a => (
-          <TouchableOpacity
-            key={a.id}
-            style={[styles.addrCard, !adding && selectedId === a.id && styles.addrActive]}
-            onPress={() => {
-              setSelectedId(a.id ?? null);
-              setAdding(false);
-            }}
-          >
-            <MaterialIcons
-              name={!adding && selectedId === a.id ? 'radio-button-checked' : 'radio-button-unchecked'}
-              size={22}
-              color={colors.primary}
-            />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.addrName}>{`${a.firstName} ${a.lastName}`.trim()} · {a.phone}</Text>
-              <Text style={styles.addrLine}>{[a.address1, a.address2, a.city].filter(Boolean).join(', ')}</Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-        <TouchableOpacity style={[styles.addrCard, adding && styles.addrActive]} onPress={() => setAdding(true)}>
-          <MaterialIcons name="add-circle-outline" size={22} color={colors.primary} />
-          <Text style={[styles.addrName, { marginLeft: 10 }]}>Add a new address</Text>
-        </TouchableOpacity>
-
-        {adding && (
-          <View style={styles.form}>
-            <View style={styles.row}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Recipient first name" value={form.firstName} onChangeText={v => set('firstName', v)} />
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="Last name" value={form.lastName} onChangeText={v => set('lastName', v)} />
-            </View>
-            <TextInput style={styles.input} placeholder="Recipient phone (+971…)" keyboardType="phone-pad" value={form.phone} onChangeText={v => set('phone', v)} />
-            <TextInput style={styles.input} placeholder="Street / area / building" value={form.address1} onChangeText={v => set('address1', v)} />
-            <TextInput style={styles.input} placeholder="Apartment / villa / floor (optional)" value={form.address2} onChangeText={v => set('address2', v)} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {EMIRATES.map(em => (
-                <TouchableOpacity
-                  key={em}
-                  style={[styles.slot, { marginRight: 8 }, form.province === em && styles.chipActive]}
-                  onPress={() => setForm(f => ({ ...f, city: em, province: em }))}
-                >
-                  <Text style={[styles.chipText, form.province === em && styles.chipTextActive]}>{em}</Text>
+        {pickup ? (
+          <>
+            <Text style={[styles.h, { marginTop: 24 }]}>Pick up from</Text>
+            <View style={styles.wrap}>
+              {PICKUP_SHOPS.map(p => (
+                <TouchableOpacity key={p.name} style={[styles.slot, shop === p.name && styles.chipActive]} onPress={() => setShop(p.name)}>
+                  <Text style={[styles.chipText, shop === p.name && styles.chipTextActive]}>{p.name}</Text>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
-            <Text style={styles.note}>This address is saved to your account for faster reordering.</Text>
-          </View>
+            </View>
+          </>
+        ) : (
+          <>
+            <Text style={[styles.h, { marginTop: 24 }]}>Deliver to</Text>
+            {saved.map(a => (
+              <TouchableOpacity
+                key={a.id}
+                style={[styles.addrCard, !adding && selectedId === a.id && styles.addrActive]}
+                onPress={() => {
+                  setSelectedId(a.id ?? null);
+                  setAdding(false);
+                }}
+              >
+                <MaterialIcons
+                  name={!adding && selectedId === a.id ? 'radio-button-checked' : 'radio-button-unchecked'}
+                  size={22}
+                  color={colors.primary}
+                />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.addrName}>{`${a.firstName} ${a.lastName}`.trim()} · {a.phone}</Text>
+                  <Text style={styles.addrLine}>{[a.address1, a.address2, a.city].filter(Boolean).join(', ')}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={[styles.addrCard, adding && styles.addrActive]} onPress={() => setAdding(true)}>
+              <MaterialIcons name="add-circle-outline" size={22} color={colors.primary} />
+              <Text style={[styles.addrName, { marginLeft: 10 }]}>Add a new address</Text>
+            </TouchableOpacity>
+
+            {adding && (
+              <View style={styles.form}>
+                <View style={styles.row}>
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Recipient first name" value={form.firstName} onChangeText={v => set('firstName', v)} />
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Last name" value={form.lastName} onChangeText={v => set('lastName', v)} />
+                </View>
+                <TextInput style={styles.input} placeholder="Recipient phone (050 123 4567)" keyboardType="phone-pad" value={form.phone} onChangeText={v => set('phone', v)} />
+                <TextInput style={styles.input} placeholder="Street / area / building" value={form.address1} onChangeText={v => set('address1', v)} />
+                <TextInput style={styles.input} placeholder="Apartment / villa / floor (optional)" value={form.address2} onChangeText={v => set('address2', v)} />
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  {EMIRATES.map(em => (
+                    <TouchableOpacity
+                      key={em}
+                      style={[styles.slot, { marginRight: 8 }, form.province === em && styles.chipActive]}
+                      onPress={() => setForm(f => ({ ...f, city: em, province: em }))}
+                    >
+                      <Text style={[styles.chipText, form.province === em && styles.chipTextActive]}>{em}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <Text style={styles.note}>This address is saved to your account for faster reordering.</Text>
+              </View>
+            )}
+          </>
         )}
 
         <Text style={[styles.h, { marginTop: 24 }]}>Order summary</Text>
@@ -260,31 +333,25 @@ export default function CheckoutScreen() {
           {!!discountCode && (
             <View style={styles.sumRow}>
               <Text style={styles.sumSub}>Discount ({discountCode})</Text>
-              <Text style={[styles.sumSub, { color: '#2D6A4F' }]}>-{formatPrice(Math.max(0, subtotal - total), currency)}</Text>
+              <Text style={[styles.sumSub, { color: '#2D6A4F' }]}>-{formatPrice(Math.max(0, subtotal - itemsTotal), currency)}</Text>
             </View>
           )}
+          <View style={styles.sumRow}>
+            <Text style={styles.sumSub}>{pickup ? 'Shop pickup' : 'Delivery'}</Text>
+            <Text style={styles.sumSub}>
+              {pickup || fee === 0 ? 'Free' : fee === null ? 'Shown on the payment page' : formatPrice(fee, currency)}
+            </Text>
+          </View>
           <View style={[styles.sumRow, { marginTop: 6 }]}>
             <Text style={styles.sumTotal}>Total</Text>
             <Text style={styles.sumTotal}>{formatPrice(total, currency)}</Text>
           </View>
-          {options.length > 0 && (
-            <View style={{ marginTop: 8 }}>
-              <Text style={styles.sumSub}>Delivery options (choose on the payment page)</Text>
-              {options.map(o => (
-                <View key={o.title} style={styles.sumRow}>
-                  <Text style={styles.sumSub}>{o.title.replace(/\*/g, '')}</Text>
-                  <Text style={styles.sumSub}>{o.cost === 0 ? 'Free' : formatPrice(o.cost, currency)}</Text>
-                </View>
-              ))}
-            </View>
-          )}
           <Text style={styles.note}>Final delivery fee and taxes are confirmed on the secure payment page.</Text>
         </View>
-
-        {!!error && <Text style={{ color: colors.primary, marginTop: 12 }}>{error}</Text>}
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
+        {!!error && <Text style={{ color: colors.primary, marginBottom: 10 }}>{error}</Text>}
         <TouchableOpacity style={[styles.payBtn, busy && { opacity: 0.6 }]} disabled={busy || !items.length} onPress={pay}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>Continue to secure payment</Text>}
         </TouchableOpacity>
@@ -300,6 +367,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: colors.text },
   h: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 10 },
   row: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+  typeChip: { flex: 1, alignItems: 'center' },
+  pending: { padding: 14, marginHorizontal: 16, marginBottom: 4, gap: 8, borderRadius: 12, backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FDBA74' },
   dateChip: { width: 76, paddingVertical: 10, marginRight: 8, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
   slot: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },

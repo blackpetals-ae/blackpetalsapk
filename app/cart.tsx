@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
-import { createShopifyCart } from '../lib/account';
+import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 
 const { width, height } = Dimensions.get('window');
@@ -119,6 +119,16 @@ export default function CartScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discountCode, allItems]);
 
+  // Null until Shopify answers, or when it can't say.
+  const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
+  useEffect(() => {
+    let current = true;
+    getDeliveryFee(allItems, discountCode ? [discountCode] : []).then(fee => current && setDeliveryFee(fee));
+    return () => {
+      current = false;
+    };
+  }, [allItems, discountCode]);
+
   const applyCoupon = async () => {
     const code = couponInput.trim();
     if (!code) return;
@@ -159,8 +169,7 @@ export default function CartScreen() {
   };
 
   // Totals derive from the shared cart; subtotal/itemCount come from context.
-  const deliveryFee = 0; // Free delivery
-  const total = subtotal - discount + deliveryFee;
+  const total = subtotal - discount + (deliveryFee ?? 0);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -337,9 +346,15 @@ export default function CartScreen() {
               )}
               <View style={styles.priceRow}>
                 <Text style={styles.priceLabel}>Delivery</Text>
-                <View style={styles.freeBadge}>
-                  <Text style={styles.freeText}>FREE</Text>
-                </View>
+                {deliveryFee === 0 ? (
+                  <View style={styles.freeBadge}>
+                    <Text style={styles.freeText}>FREE</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.priceValue}>
+                    {deliveryFee === null ? 'Shown at checkout' : formatPrice(deliveryFee, currency)}
+                  </Text>
+                )}
               </View>
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Total</Text>

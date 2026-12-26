@@ -124,7 +124,7 @@ export default function MyOrdersScreen() {
                           {new Date(o.processedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · {formatPrice(o.total, o.currency)}
                         </Text>
                         {!!o.attributes['Delivery Date'] && (
-                          <Text style={styles.sub}>Delivery: {o.attributes['Delivery Date']} {o.attributes['Delivery Time'] ?? ''}</Text>
+                          <Text style={styles.sub}>{o.attributes['Pickup Location'] ? `Pickup, ${o.attributes['Pickup Location']}` : 'Delivery'}: {o.attributes['Delivery Date']} {o.attributes['Delivery Time'] ?? ''}</Text>
                         )}
                       </View>
                     </View>

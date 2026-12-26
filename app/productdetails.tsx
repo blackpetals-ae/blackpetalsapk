@@ -22,6 +22,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
+import { getDeliveryFee } from '../lib/account';
+import { MESSAGE_MAX } from '../lib/delivery';
 import { formatPrice, getProductDetails, type ProductMedia } from '../lib/shopify';
 
 const { width, height } = Dimensions.get('window');
@@ -84,6 +86,18 @@ export default function ProductDetailsScreen() {
       mounted = false;
     };
   }, []);
+
+  const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
+  useEffect(() => {
+    if (!product.variantId) return;
+    let current = true;
+    getDeliveryFee([{ variantId: product.variantId, name: '', quantity: 1, addOns: [] }]).then(
+      fee => current && setDeliveryFee(fee),
+    );
+    return () => {
+      current = false;
+    };
+  }, [product.variantId]);
 
   // Full gallery (images + videos) and full description load from Shopify; the
   // single image/description passed from the list show meanwhile.
@@ -246,7 +260,11 @@ export default function ProductDetailsScreen() {
               <Text style={styles.priceText}>
                 {hasPrice ? formatPrice(totalPrice, product.currency) : 'Price unavailable'}
               </Text>
-              <Text style={styles.shippingText}>FREE SHIPPING</Text>
+              {deliveryFee !== null && (
+                <Text style={styles.shippingText}>
+                  {deliveryFee === 0 ? 'FREE DELIVERY' : `+ ${formatPrice(deliveryFee, product.currency)} DELIVERY`}
+                </Text>
+              )}
             </View>
           </View>
 
@@ -303,6 +321,7 @@ export default function ProductDetailsScreen() {
               placeholder="Type your message here..."
               placeholderTextColor="#9ca3af"
               value={personalMessage}
+              maxLength={MESSAGE_MAX}
               onChangeText={setPersonalMessage}
               multiline
               numberOfLines={3}
