@@ -12,6 +12,8 @@ type AuthValue = {
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** A valid access token, renewed first if it has expired. Null when signed out. */
+  getToken: () => Promise<string | null>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -61,16 +63,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await logoutFromShopify(idToken);
   }, []);
 
+  // A refresh token works once, so simultaneous callers share one renewal.
+  const renewing = useRef<Promise<Tokens> | null>(null);
+  const validTokens = useCallback(async (): Promise<Tokens | null> => {
+    const current = tokensRef.current;
+    if (!current || current.expiresAt >= Date.now()) return current;
+    renewing.current ??= (async () => {
+      const t = await refreshTokens(current.refreshToken);
+      // Signed out while renewing: don't bring the session back.
+      if (tokensRef.current !== current) return t;
+      tokensRef.current = t;
+      setTokens(t);
+      await setItem(KEY, JSON.stringify(t));
+      return t;
+    })().finally(() => {
+      renewing.current = null;
+    });
+    await renewing.current;
+    return tokensRef.current;
+  }, []);
+
+  const getToken = useCallback(async () => (await validTokens())?.accessToken ?? null, [validTokens]);
+
   const refresh = useCallback(async () => {
-    let t = tokensRef.current;
-    if (!t) return;
-    if (t.expiresAt < Date.now()) t = await refreshTokens(t.refreshToken);
-    await start(t);
-  }, [start]);
+    const t = await validTokens();
+    if (t) await start(t);
+  }, [start, validTokens]);
 
   const value = useMemo(
-    () => ({ ready, token: tokens?.accessToken ?? null, customer, signIn, signOut, refresh }),
-    [ready, tokens, customer, signIn, signOut, refresh],
+    () => ({ ready, token: tokens?.accessToken ?? null, customer, signIn, signOut, refresh, getToken }),
+    [ready, tokens, customer, signIn, signOut, refresh, getToken],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

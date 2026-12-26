@@ -63,7 +63,8 @@ export default function TrackOrderScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.h}>Delivery</Text>
+            <Text style={styles.h}>{order.attributes['Pickup Location'] ? 'Pickup' : 'Delivery'}</Text>
+            {!!order.attributes['Pickup Location'] && <Text style={styles.line2}>{order.attributes['Pickup Location']}</Text>}
             {!!order.attributes['Delivery Date'] && (
               <Text style={styles.line2}>{order.attributes['Delivery Date']} · {order.attributes['Delivery Time'] ?? ''}</Text>
             )}
