@@ -27,6 +27,7 @@ import {
 } from '../lib/shopify';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width, height } = Dimensions.get('window');
 
@@ -68,7 +69,9 @@ export default function CategoryScreen() {
 
   // Tabs (All + Shopify collections) are only used when no specific collection was opened.
   const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
-  const { categoryTabs, nameOverrides } = useAppConfig().config.collections;
+  const { config, refreshCount } = useAppConfig();
+  const { categoryTabs, nameOverrides } = config.collections;
+  const refreshControl = usePullToRefresh();
   useEffect(() => {
     if (handle) return;
     let mounted = true;
@@ -80,18 +83,22 @@ export default function CategoryScreen() {
     return () => {
       mounted = false;
     };
-  }, [handle, categoryTabs, nameOverrides]);
+  }, [handle, categoryTabs, nameOverrides, refreshCount]);
 
   // Which collection to load: the one we were opened with, else the active tab (null = all products).
   const collectionHandle = handle ?? (activeTab === 'all' ? null : activeTab);
 
+  // The list on screen stays there while it is refreshed.
+  const shown = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    if (shown.current !== collectionHandle) setLoading(true);
     setError(null);
     (collectionHandle ? getProductsByCollection(collectionHandle) : getAllProducts())
       .then(data => {
-        if (mounted) setProducts(data);
+        if (!mounted) return;
+        shown.current = collectionHandle;
+        setProducts(data);
       })
       .catch(err => {
         if (mounted) setError(err.message ?? 'Failed to load products');
@@ -102,7 +109,7 @@ export default function CategoryScreen() {
     return () => {
       mounted = false;
     };
-  }, [collectionHandle]);
+  }, [collectionHandle, refreshCount]);
 
   const toggleFavorite = (productId: string) => {
     setFavorites(prev =>
@@ -249,6 +256,7 @@ export default function CategoryScreen() {
 
       {/* Product Grid (virtualised: only visible cards are rendered) */}
       <FlatList
+        refreshControl={refreshControl}
         data={loading || error ? [] : filteredProducts}
         keyExtractor={(product) => product.id}
         key={columns}

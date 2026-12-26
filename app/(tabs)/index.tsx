@@ -21,6 +21,7 @@ import { HomeSections } from '../../components/home/HomeSections';
 import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
+import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
 import { openLink, titleOf } from '../../lib/links';
 import { getCollections, type ShopifyCollection } from '../../lib/shopify';
@@ -47,7 +48,8 @@ const colors = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { config, ready } = useAppConfig();
+  const { config, ready, refreshCount } = useAppConfig();
+  const refreshControl = usePullToRefresh();
   const [activeTab, setActiveTab] = useState('home');
   const [searchText, setSearchText] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -66,7 +68,7 @@ export default function HomeScreen() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [refreshCount]);
 
   const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 
@@ -219,6 +221,7 @@ export default function HomeScreen() {
 
       {/* Main Content */}
       <ScrollView
+        refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,

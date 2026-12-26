@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PageSections } from '../components/page-sections';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const PAD = (Dimensions.get('window').width / 375) * 16;
 
@@ -20,6 +21,7 @@ export default function CustomPageScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { config, ready } = useAppConfig();
+  const refreshControl = usePullToRefresh();
   const page = config.pages.custom.find(p => p.id === id);
 
   return (
@@ -38,6 +40,7 @@ export default function CustomPageScreen() {
       </View>
 
       <ScrollView
+        refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: PAD, paddingBottom: insets.bottom + 40 }}
       >

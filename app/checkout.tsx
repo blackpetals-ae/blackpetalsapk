@@ -18,6 +18,7 @@ import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address } from '../lib/account';
 import type { AppConfig } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { deliveryDays, emirateCode, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
 import { findNewOrder, getPendingPayment, openPaymentPage, setPendingPayment, type PendingPayment } from '../lib/payment';
 
@@ -47,7 +48,8 @@ export default function CheckoutScreen() {
   const { items, subtotal, currency, discountCode, clear, lineTotal } = useCart();
   const { token, customer, refresh, getToken } = useAuth();
 
-  const { config, refresh: refreshConfig } = useAppConfig();
+  const { config, refresh: refreshConfig, refreshCount } = useAppConfig();
+  const refreshControl = usePullToRefresh();
   const { store, timeSlots, emirates, pickupShops } = config;
 
   const [pickedType, setType] = useState<DeliveryType>('Delivery');
@@ -91,14 +93,14 @@ export default function CheckoutScreen() {
     return () => {
       current = false;
     };
-  }, [items, discountCode, subtotal]);
+  }, [items, discountCode, subtotal, refreshCount]);
   useEffect(() => {
     let current = true;
     getDeliveryFee(items, discountCode ? [discountCode] : [], emirate).then(f => current && setFee(f));
     return () => {
       current = false;
     };
-  }, [items, discountCode, emirate]);
+  }, [items, discountCode, emirate, refreshCount]);
 
   const pickup = type === 'Pickup';
   const pickedShop = pickupShops.find(p => p.name === shop);
@@ -242,7 +244,7 @@ export default function CheckoutScreen() {
         </View>
       )}
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120 }}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120 }}>
         {config.pickupEnabled && (
           <View style={[styles.row, { marginBottom: 20 }]}>
             {(['Delivery', 'Pickup'] as const).map(t => (

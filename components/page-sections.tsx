@@ -18,7 +18,7 @@ type Props = {
 };
 
 export function PageSections({ sections, parts = {}, gutter }: Props) {
-  const { config } = useAppConfig();
+  const { config, refreshCount } = useAppConfig();
   const [collections, setCollections] = useState<ShopifyCollection[]>([]);
 
   // Pages with only built-in parts have no pictures or links that need these.
@@ -32,7 +32,7 @@ export function PageSections({ sections, parts = {}, gutter }: Props) {
     return () => {
       mounted = false;
     };
-  }, [needsCollections]);
+  }, [needsCollections, refreshCount]);
 
   const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 

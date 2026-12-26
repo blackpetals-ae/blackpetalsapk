@@ -22,6 +22,7 @@ import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width, height } = Dimensions.get('window');
 
@@ -78,7 +79,9 @@ export default function CartScreen() {
     itemCount,
     currency,
   } = useCart();
-  const { store, product: settings } = useAppConfig().config;
+  const { config, refreshCount } = useAppConfig();
+  const { store, product: settings } = config;
+  const refreshControl = usePullToRefresh();
   const { addOnsEnabled, addOnsCollection } = settings;
   const [balloons, setBalloons] = useState<AddOnDef[]>([]);
   useEffect(() => {
@@ -90,7 +93,7 @@ export default function CartScreen() {
     return () => {
       mounted = false;
     };
-  }, [addOnsEnabled, addOnsCollection]);
+  }, [addOnsEnabled, addOnsCollection, refreshCount]);
   const { token } = useAuth();
   const { discountCode, setDiscountCode, items: allItems } = useCart();
   const [couponInput, setCouponInput] = useState('');
@@ -122,7 +125,7 @@ export default function CartScreen() {
       mounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discountCode, allItems]);
+  }, [discountCode, allItems, refreshCount]);
 
   // Null until Shopify answers, or when it can't say.
   const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
@@ -132,7 +135,7 @@ export default function CartScreen() {
     return () => {
       current = false;
     };
-  }, [allItems, discountCode]);
+  }, [allItems, discountCode, refreshCount]);
 
   const applyCoupon = async () => {
     const code = couponInput.trim();
@@ -200,6 +203,7 @@ export default function CartScreen() {
       </View>
 
       <ScrollView
+        refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + verticalScale(180) }}
       >
