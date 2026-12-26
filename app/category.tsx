@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import { PageSections } from '../components/page-sections';
 import {
   getAllProducts,
   getCategoryTabs,
@@ -125,6 +126,14 @@ export default function CategoryScreen() {
       .includes(searchText.toLowerCase());
     return matchesCategory && matchesSearch;
   });
+
+  // Sections added in the App Studio go above and below the products.
+  const sections = useAppConfig().config.pages.category;
+  const gridAt = sections.findIndex(s => s.type === 'part');
+  const grid = sections[gridAt];
+  const columns = grid?.type === 'part' ? grid.columns : 2;
+  const above = sections.slice(0, gridAt).filter(s => s.enabled);
+  const below = sections.slice(gridAt + 1).filter(s => s.enabled);
 
   const handleGoBack = () => {
     router.back();
@@ -250,8 +259,9 @@ export default function CategoryScreen() {
         refreshControl={refreshControl}
         data={loading || error ? [] : filteredProducts}
         keyExtractor={(product) => product.id}
-        numColumns={2}
-        columnWrapperStyle={{ gap: scale(16) }}
+        key={columns}
+        numColumns={columns}
+        columnWrapperStyle={columns > 1 && { gap: scale(16) }}
         showsVerticalScrollIndicator={false}
         initialNumToRender={6}
         maxToRenderPerBatch={6}
@@ -261,6 +271,9 @@ export default function CategoryScreen() {
           styles.gridContainer,
           { gap: scale(16), paddingBottom: insets.bottom + verticalScale(100) },
         ]}
+        ListHeaderComponent={above.length ? <PageSections sections={above} /> : undefined}
+        ListHeaderComponentStyle={{ marginBottom: -scale(16) }}
+        ListFooterComponent={below.length ? <PageSections sections={below} /> : undefined}
         ListEmptyComponent={
           loading ? (
             <View style={styles.stateContainer}>
@@ -281,7 +294,7 @@ export default function CategoryScreen() {
         }
         renderItem={({ item: product }) => (
           <TouchableOpacity
-            style={styles.productCard}
+            style={[styles.productCard, columns === 1 && styles.productCardLarge]}
             activeOpacity={0.9}
             onPress={() => navigateToProduct(product)}
           >
@@ -472,6 +485,10 @@ const styles = StyleSheet.create({
     aspectRatio: 3 / 4,
     borderRadius: moderateScale(16),
     overflow: 'hidden',
+  },
+  productCardLarge: {
+    width: '100%',
+    aspectRatio: 4 / 3,
   },
   productImage: {
     flex: 1,
