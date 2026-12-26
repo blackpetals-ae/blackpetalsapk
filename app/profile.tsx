@@ -9,7 +9,7 @@ import { deleteAddress } from '../lib/account';
 import { APP_VERSION } from '../lib/changelog';
 import { useAppConfig } from '../lib/appConfigContext';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
-import { openUrl, supportUrls } from '../lib/links';
+import { DELETE_ACCOUNT_URL, openUrl, supportUrls } from '../lib/links';
 
 const primary = '#d60407';
 const text = '#1c0d15';
@@ -158,6 +158,7 @@ export default function ProfileScreen() {
             <Row icon="policy" label={support.termsUrl ? 'Privacy policy' : 'Terms & privacy'} onPress={() => openUrl(support.privacyUrl)} />
           )}
           {!!support.termsUrl && <Row icon="description" label="Terms of service" onPress={() => openUrl(support.termsUrl)} />}
+          <Row icon="delete-outline" label="Delete my account" onPress={() => openUrl(DELETE_ACCOUNT_URL)} />
         </View>
         <Text style={styles.build}>
           Version {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}

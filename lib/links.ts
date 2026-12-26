@@ -8,6 +8,9 @@ import type { AppControls } from './appControls';
 import type { AppLink } from './homeLayout';
 import type { ShopifyCollection } from './shopify';
 
+/** Where customers ask for their account to be deleted. Google Play requires it. */
+export const DELETE_ACCOUNT_URL = 'https://blackpetals.ae/pages/delete-account';
+
 /** Ways to reach the shop, in the order they are preferred. */
 export function supportUrls({ whatsapp, phone, email }: AppControls['support']) {
   return {

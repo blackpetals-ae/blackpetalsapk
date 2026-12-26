@@ -1,0 +1,32 @@
+# Builds the file to upload to Google Play. Only runs when started by hand
+# (Actions > Build for Google Play > Run workflow). It uploads nothing to Google.
+name: Build for Google Play
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Without these the app closes at start, or nobody can sign in.
+      - name: Check the production settings exist in Expo
+        run: |
+          eas env:exec production 'node scripts/check-env.js' --non-interactive
+
+      - name: Start the build
+        run: eas build --platform android --profile production --non-interactive --no-wait

@@ -235,7 +235,8 @@ function Banner({ slide, look, onOpen }: { slide: Slide; look: Look; onOpen: Pro
 }
 
 function QuickActions({ config, look, onOpen }: SectionProps) {
-  const actions = config.quickActions.filter(action => action.enabled);
+  // A button that opens nothing looks broken, so it waits until it has a link.
+  const actions = config.quickActions.filter(action => action.enabled && action.link.type !== 'none');
   if (!actions.length) return null;
   return (
     <Block title="Quick Actions" look={look}>

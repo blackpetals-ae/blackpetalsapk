@@ -144,7 +144,7 @@ export default function HomeScreen() {
 
             {/* Menu Items */}
             <ScrollView style={styles.drawerContent} showsVerticalScrollIndicator={false}>
-              {config.menu.filter(item => item.enabled).map((item) => (
+              {config.menu.filter(item => item.enabled && (item.id === 'home' || item.link.type !== 'none')).map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={[
