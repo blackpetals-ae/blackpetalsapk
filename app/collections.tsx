@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import {
 } from '../lib/shopify';
 import { collectionName } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width } = Dimensions.get('window');
 const GAP = 12;
@@ -50,14 +51,17 @@ export default function CollectionsScreen() {
   const { type: rawType } = useLocalSearchParams<{ type?: string }>();
   const type = (rawType === 'occasions' || rawType === 'seasonal' ? rawType : 'all') as keyof typeof TITLES;
 
-  const { config } = useAppConfig();
+  const { config, refreshCount } = useAppConfig();
+  const refreshControl = usePullToRefresh();
   const [groups, setGroups] = useState<CollectionGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // The list on screen stays there while it is refreshed.
+  const shown = useRef('');
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    if (shown.current !== type) setLoading(true);
     setError(null);
     const load: Promise<CollectionGroup[]> =
       type === 'all'
@@ -67,13 +71,17 @@ export default function CollectionsScreen() {
             config.collections.nameOverrides,
           );
     load
-      .then(data => mounted && setGroups(data))
+      .then(data => {
+        if (!mounted) return;
+        shown.current = type;
+        setGroups(data);
+      })
       .catch(err => mounted && setError(err.message ?? 'Failed to load collections'))
       .finally(() => mounted && setLoading(false));
     return () => {
       mounted = false;
     };
-  }, [type, config]);
+  }, [type, config, refreshCount]);
 
   const open = (c: ShopifyCollection) =>
     router.push({ pathname: '/category', params: { handle: c.handle, name: c.name } });
@@ -90,6 +98,7 @@ export default function CollectionsScreen() {
       </View>
 
       <ScrollView
+        refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ padding: PAD, paddingBottom: insets.bottom + 40 }}
       >

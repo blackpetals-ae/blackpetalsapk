@@ -73,16 +73,32 @@ export function thumb(url: string, width = 600): string {
 
 // Simple in-memory cache so revisiting a screen is instant.
 const cache = new Map<string, Promise<any>>();
+// What the cache held before the last refresh, kept in case Shopify can't be reached.
+const previous = new Map<string, Promise<any>>();
 function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   let p = cache.get(key);
   if (!p) {
-    p = load().catch(err => {
-      cache.delete(key); // don't cache failures
+    const request: Promise<T> = load().catch(err => {
+      if (cache.get(key) === request) cache.delete(key); // don't cache failures
+      const old = previous.get(key);
+      if (old && old !== request) return old;
       throw err;
     });
-    cache.set(key, p);
+    cache.set(key, request);
+    p = request;
   }
   return p;
+}
+
+/** Makes the next read of everything come from Shopify again. */
+export function expireShopData() {
+  cache.forEach((p, key) => previous.set(key, p));
+  cache.clear();
+}
+
+/** Resolves when everything being read right now has arrived or failed. */
+export async function shopDataLoaded(): Promise<void> {
+  await Promise.allSettled([...cache.values()]);
 }
 
 // ---- Mappers ---------------------------------------------------------------
@@ -268,16 +284,21 @@ export type ProductMedia =
   | { type: 'image'; url: string }
   | { type: 'video'; url: string; poster: string };
 
-export type ProductDetails = { description: string; media: ProductMedia[] };
+export type ProductDetails = {
+  description: string;
+  media: ProductMedia[];
+  /** Current name and price. Null when the product is no longer in the store. */
+  product: ShopifyProduct | null;
+};
 
-// Full product detail: every gallery image/video and the complete description.
+// Full product detail: every gallery image/video, the complete description and the current price.
 export function getProductDetails(id: string): Promise<ProductDetails> {
   return cached(`details:${id}`, async () => {
     const query = `
       query ProductDetails($id: ID!) {
         node(id: $id) {
           ... on Product {
-            description
+            ${PRODUCT_FIELDS}
             media(first: 30) {
               edges {
                 node {
@@ -309,7 +330,20 @@ export function getProductDetails(id: string): Promise<ProductDetails> {
         if (url) media.push({ type: 'video', url, poster });
       }
     }
-    return { description: node.description ?? '', media };
+    return { description: node.description ?? '', media, product: node.id ? mapProduct(node) : null };
+  });
+}
+
+/** Current price of each variant. Ones no longer in the store are left out. */
+export function getVariantPrices(ids: string[]): Promise<Map<string, number>> {
+  return cached(`prices:${ids.join()}`, async () => {
+    const data = await shopifyFetch<any>(
+      `query VariantPrices($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id price { amount } } } }`,
+      { ids },
+    );
+    return new Map<string, number>(
+      data.nodes.filter((n: any) => n?.price).map((n: any) => [n.id, parseFloat(n.price.amount)]),
+    );
   });
 }
 

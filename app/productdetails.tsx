@@ -24,7 +24,8 @@ import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
-import { formatPrice, getProductDetails, type ProductMedia } from '../lib/shopify';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
+import { formatPrice, getProductDetails, type ProductMedia, type ShopifyProduct } from '../lib/shopify';
 
 const { width, height } = Dimensions.get('window');
 
@@ -58,12 +59,14 @@ export default function ProductDetailsScreen() {
   // Product data comes entirely from the Shopify-backed screen that navigated
   // here. There are no fallback prices: a missing price renders as unavailable
   // rather than as a made-up number.
+  // Once Shopify answers, its current name and price replace the ones passed in.
+  const [current, setCurrent] = useState<ShopifyProduct | null>(null);
   const product = {
     id: (params.id as string) ?? '',
-    variantId: (params.variantId as string) ?? '',
-    name: (params.name as string) ?? '',
-    price: params.price !== undefined ? Number(params.price) : NaN,
-    currency: (params.currency as string) || 'AED',
+    variantId: current?.variantId || ((params.variantId as string) ?? ''),
+    name: current?.name ?? (params.name as string) ?? '',
+    price: current?.price ?? (params.price !== undefined ? Number(params.price) : NaN),
+    currency: current?.currency ?? ((params.currency as string) || 'AED'),
     rating: params.rating ? Number(params.rating) : 4.8,
     reviews: params.reviews ? Number(params.reviews) : 0,
     description: (params.description as string) || '',
@@ -75,7 +78,9 @@ export default function ProductDetailsScreen() {
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [personalMessage, setPersonalMessage] = useState('');
   const { addItem } = useCart();
-  const settings = useAppConfig().config.product;
+  const { config, refreshCount } = useAppConfig();
+  const settings = config.product;
+  const refreshControl = usePullToRefresh(insets.top);
   const { addOnsEnabled, addOnsCollection } = settings;
   const [addOns, setAddOns] = useState<AddOnDef[]>([]);
 
@@ -88,7 +93,7 @@ export default function ProductDetailsScreen() {
     return () => {
       mounted = false;
     };
-  }, [addOnsEnabled, addOnsCollection]);
+  }, [addOnsEnabled, addOnsCollection, refreshCount]);
 
   // Settings can arrive after a choice was made, so only what is still on offer counts.
   const chosenAddOns = addOnsEnabled ? addOns.filter(a => selectedAddOns.includes(a.id)) : [];
@@ -103,7 +108,7 @@ export default function ProductDetailsScreen() {
     return () => {
       current = false;
     };
-  }, [product.variantId]);
+  }, [product.variantId, refreshCount]);
 
   // Full gallery (images + videos) and full description load from Shopify; the
   // single image/description passed from the list show meanwhile.
@@ -119,6 +124,7 @@ export default function ProductDetailsScreen() {
     getProductDetails(product.id)
       .then(d => {
         if (!mounted) return;
+        if (d.product) setCurrent(d.product);
         if (d.media.length) setMedia(d.media);
         if (d.description) setFullDescription(d.description);
       })
@@ -126,7 +132,7 @@ export default function ProductDetailsScreen() {
     return () => {
       mounted = false;
     };
-  }, [product.id]);
+  }, [product.id, refreshCount]);
 
   const onGalleryScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / width));
@@ -170,9 +176,9 @@ export default function ProductDetailsScreen() {
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
       <ScrollView
+        refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + verticalScale(120) }}
-        bounces={false}
       >
         {/* Hero Image Section */}
         <View style={styles.heroContainer}>

@@ -17,6 +17,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { collectionName, type AppConfig } from '../../lib/appConfig';
+import { useAppConfig } from '../../lib/appConfigContext';
 import { isLive, type AppLink, type HomeSection, type Slide } from '../../lib/homeLayout';
 import { formatPrice, getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
 import { iconName } from './icon-name';
@@ -301,6 +302,7 @@ function Offers({ section, onOpen }: Props & { section: SectionOf<'offers'> }) {
 
 function ProductRow({ section, onOpen }: Props & { section: SectionOf<'products'> }) {
   const { collection, limit } = section;
+  const { refreshCount } = useAppConfig();
   const [products, setProducts] = useState<ShopifyProduct[]>([]);
 
   useEffect(() => {
@@ -312,7 +314,7 @@ function ProductRow({ section, onOpen }: Props & { section: SectionOf<'products'
     return () => {
       mounted = false;
     };
-  }, [collection, limit]);
+  }, [collection, limit, refreshCount]);
 
   if (!products.length) return null;
   return (

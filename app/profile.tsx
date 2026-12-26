@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { deleteAddress } from '../lib/account';
 import { APP_VERSION } from '../lib/changelog';
 import { useAppConfig } from '../lib/appConfigContext';
+import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { openUrl, supportUrls } from '../lib/links';
 
 const primary = '#d60407';
@@ -31,6 +32,7 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const { support } = useAppConfig().config;
   const contact = supportUrls(support);
+  const refreshControl = usePullToRefresh();
   const instagram = support.instagram && `https://instagram.com/${encodeURIComponent(support.instagram)}`;
 
   const name = customer ? `${customer.firstName} ${customer.lastName}`.trim() : '';
@@ -73,7 +75,7 @@ export default function ProfileScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         {customer ? (
           <>
             <View style={styles.hero}>
