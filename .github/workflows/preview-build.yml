@@ -1,0 +1,29 @@
+# Builds the preview app (an APK to install on your own phone). Only runs when started
+# by hand (Actions > Build preview app > Run workflow). Needed after a change to the
+# native parts, which updates can't deliver. Customers don't get this build.
+name: Build preview app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Waits for the build, so a failure shows here. The log ends with the install link.
+      - name: Build
+        run: eas build --platform android --profile preview --non-interactive

@@ -56,6 +56,7 @@ export default function RootLayout() {
         <Stack.Screen name="trackorder" options={{ headerShown: false }} />
         <Stack.Screen name="orderreceipt" options={{ headerShown: false }} />
         <Stack.Screen name="checkout" options={{ headerShown: false }} />
+        <Stack.Screen name="orderplaced" options={{ headerShown: false }} />
         <Stack.Screen name="cart" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="updatelog" options={{ headerShown: false }} />

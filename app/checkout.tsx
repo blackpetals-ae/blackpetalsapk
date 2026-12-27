@@ -21,7 +21,14 @@ import { useAppConfig } from '../lib/appConfigContext';
 import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { deliveryDays, emirateCode, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
-import { findNewOrder, getPendingPayment, openPaymentPage, setPendingPayment, type PendingPayment } from '../lib/payment';
+import {
+  SHORT_CHECK_DELAYS_MS,
+  findNewOrder,
+  getPendingPayment,
+  openPaymentPage,
+  setPendingPayment,
+  type PendingPayment,
+} from '../lib/payment';
 
 const colors = {
   primary: '#d60407',
@@ -116,19 +123,34 @@ export default function CheckoutScreen() {
     setPending(p);
   };
 
-  // True when the order exists; the cart is then emptied and the customer sees their orders.
-  const checkPayment = async (p: PendingPayment, delays?: number[]) => {
-    if (!(await findNewOrder(p, getToken, delays))) return false;
+  // Empties the cart and thanks the customer.
+  const finish = (p: PendingPayment, orderName: string) => {
     remember(null);
     clear();
-    router.replace('/myorders');
+    router.replace({ pathname: '/orderplaced', params: { name: orderName, ...p.delivery } });
+  };
+
+  // True when the order exists.
+  const checkPayment = async (p: PendingPayment, delays?: number[]) => {
+    const order = await findNewOrder(p, getToken, delays);
+    if (!order) return false;
+    finish(p, order.name);
     return true;
   };
 
   const openPayment = async (p: PendingPayment) => {
+    const before = pending;
     remember(p);
-    await openPaymentPage(p.checkoutUrl);
-    await checkPayment(p);
+    const result = await openPaymentPage(p.checkoutUrl, t('Secure payment'));
+    if (result.outcome === 'placed') {
+      finish(p, result.orderName);
+    } else if (result.outcome === 'not-loaded') {
+      // Nothing was paid this time, so only an earlier payment is still in question.
+      remember(before);
+      throw new Error('The payment page did not open. Please check your internet connection and try again.');
+    } else {
+      await checkPayment(p, result.outcome === 'closed' ? SHORT_CHECK_DELAYS_MS : undefined);
+    }
   };
 
   const run = async (work: () => Promise<unknown>) => {
@@ -210,7 +232,18 @@ export default function CheckoutScreen() {
           .then(orders => orders.map(o => o.id))
           .catch(() => null),
       ]);
-      await openPayment({ customerId: customer?.id, checkoutUrl: cart.checkoutUrl, startedAt: Date.now(), knownOrderIds });
+      await openPayment({
+        customerId: customer?.id,
+        checkoutUrl: cart.checkoutUrl,
+        startedAt: Date.now(),
+        knownOrderIds,
+        delivery: {
+          type,
+          date,
+          time: slot,
+          place: pickup ? pickedShop?.label ?? shop : [address?.address1, address?.address2, address?.city].filter(Boolean).join(', '),
+        },
+      });
     });
   };
 
