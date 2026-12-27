@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Image, StatusBar, StyleSheet, Text, Toucha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Price } from '../components/price';
+import { Price, SaleBadge } from '../components/price';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useCart } from '../lib/cart';
 import { useLanguage } from '../lib/language';
@@ -113,7 +113,10 @@ export default function WishlistScreen() {
         }
         renderItem={({ item: p }) => (
           <TouchableOpacity style={styles.card} activeOpacity={0.8} onPress={() => open(p)}>
-            <Image source={{ uri: p.image }} style={styles.image} />
+            <View>
+              <Image source={{ uri: p.image }} style={styles.image} />
+              <SaleBadge variantId={p.variantId} price={p.price} top={4} left={4} fontSize={10} short />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
               <Price variantId={p.variantId} price={p.price} currency={p.currency} style={styles.price} />

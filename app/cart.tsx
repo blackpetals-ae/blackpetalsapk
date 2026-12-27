@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import AddOnName from '../components/add-on-name';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
-import { Price } from '../components/price';
+import { Price, SaleBadge } from '../components/price';
 import { useCart } from '../lib/cart';
 import { useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
@@ -276,6 +276,7 @@ export default function CartScreen() {
                           style={styles.addOnImage}
                           resizeMode="cover"
                         />
+                        <SaleBadge variantId={addon.variantId} price={addon.price} top={scale(8)} left={scale(8)} fontSize={moderateScale(9)} short />
                         <AddOnName name={addon.name} fit={addOnLook.fitName} style={styles.addOnName} />
                         <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={[styles.addOnPrice, addOnLook.price]} />
                         <View style={styles.addOnFooter}>
