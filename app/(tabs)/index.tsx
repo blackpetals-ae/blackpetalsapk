@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   StatusBar,
   Animated,
+  Easing,
   Image,
   Modal,
   TouchableWithoutFeedback,
@@ -24,7 +25,7 @@ import { HomeSections } from '../../components/home/HomeSections';
 import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
-import { drawButton } from '../../lib/buttons';
+import { drawButton, readableOn, tooLightOnWhite } from '../../lib/buttons';
 import { useAuth } from '../../lib/auth';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
@@ -44,6 +45,9 @@ const scale = (size: number) => (width / guidelineBaseWidth) * size;
 const verticalScale = (size: number) => (height / guidelineBaseHeight) * size;
 const moderateScale = (size: number, factor = 0.5) =>
   size + (scale(size) - size) * factor;
+
+// Wide enough for the longest menu name, and never most of a large screen.
+const drawerWidth = Math.min(width * 0.72, moderateScale(290));
 
 // Always use light theme colors (app default)
 const colors = {
@@ -118,44 +122,34 @@ export default function HomeScreen() {
 
   const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 
-  const drawerAnim = useRef(new Animated.Value(-width * 0.8)).current;
-  const overlayAnim = useRef(new Animated.Value(0)).current;
+  const menuColor = config.sideMenu.color || colors.primary;
+  const menuInk = readableOn(menuColor);
+  // The same color on the white part of the menu, unless it can't be read there.
+  const menuAccent = tooLightOnWhite(menuColor) ? colors.text : menuColor;
 
-  const openDrawer = () => {
-    setDrawerOpen(true);
-    Animated.parallel([
-      Animated.timing(drawerAnim, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(overlayAnim, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
+  // 0 is closed, 1 is open.
+  const [drawerAnim] = useState(() => new Animated.Value(0));
+  const slideDrawer = (toValue: 0 | 1) =>
+    Animated.timing(drawerAnim, {
+      toValue,
+      duration: toValue ? 280 : 200,
+      easing: toValue ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
 
-  const closeDrawer = () => {
-    Animated.parallel([
-      Animated.timing(drawerAnim, {
-        toValue: -width * 0.8,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-      Animated.timing(overlayAnim, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setDrawerOpen(false));
-  };
+  // Once the menu is on screen, so its first drawing doesn't eat into the slide.
+  useEffect(() => {
+    if (drawerOpen) slideDrawer(1).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerOpen]);
+
+  const openDrawer = () => setDrawerOpen(true);
+  const closeDrawer = () => slideDrawer(0).start(() => setDrawerOpen(false));
 
   const handleMenuPress = (item: MenuItem) => {
     closeDrawer();
     // "Home" only closes the menu: this is the home screen.
-    if (item.id !== 'home' && item.link.type !== 'none') setTimeout(() => open(item.link), 300);
+    if (item.id !== 'home' && item.link.type !== 'none') setTimeout(() => open(item.link), 220);
   };
 
   // Custom bouquets are agreed in a chat with the shop.
@@ -173,7 +167,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <StatusBar barStyle={drawerOpen && menuInk === '#FFFFFF' ? 'light-content' : 'dark-content'} backgroundColor={colors.background} />
       
       {/* Top Navigation Bar */}
       <View style={[styles.header, { paddingTop: insets.top + verticalScale(8) }]}>
@@ -363,52 +357,58 @@ export default function HomeScreen() {
             <Animated.View
               style={[
                 styles.drawerOverlay,
-                { opacity: overlayAnim },
+                { opacity: drawerAnim },
               ]}
             />
           </TouchableWithoutFeedback>
           <Animated.View
             style={[
               styles.drawer,
-              { transform: [{ translateX: drawerAnim }], paddingTop: insets.top },
+              { transform: [{ translateX: drawerAnim.interpolate({ inputRange: [0, 1], outputRange: [-drawerWidth, 0] }) }] },
             ]}
           >
             {/* Drawer Header */}
-            <View style={styles.drawerHeader}>
-              <View style={styles.drawerLogoContainer}>
-                <Image source={require('../../assets/images/logo.png')} style={styles.drawerLogo} resizeMode="contain" />
-              </View>
-              <Text style={styles.drawerBrandName}>{config.brand.appName}</Text>
-              {!!config.brand.drawerTagline && <Text style={styles.drawerTagline}>{t(config.brand.drawerTagline)}</Text>}
+            <View style={[styles.drawerHeader, { backgroundColor: menuColor, paddingTop: insets.top + verticalScale(16) }]}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.drawerLogo}
+                tintColor={menuInk}
+                resizeMode="contain"
+              />
+              <Text style={[styles.drawerBrandName, { color: menuInk }]} numberOfLines={1}>{config.brand.appName}</Text>
+              {!!config.brand.drawerTagline && (
+                <Text style={[styles.drawerTagline, { color: menuInk }]} numberOfLines={2}>{t(config.brand.drawerTagline)}</Text>
+              )}
             </View>
 
             {/* Menu Items */}
-            <ScrollView style={styles.drawerContent} showsVerticalScrollIndicator={false}>
+            <ScrollView style={styles.drawerContent} contentContainerStyle={styles.drawerList} showsVerticalScrollIndicator={false}>
               {config.menu.filter(item => item.enabled && (item.id === 'home' || item.link.type !== 'none')).map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   style={[
                     styles.drawerMenuItem,
-                    item.id === 'home' && styles.drawerMenuItemActive,
+                    item.id === 'home' && { backgroundColor: `${menuAccent}14` },
                   ]}
                   onPress={() => handleMenuPress(item)}
                 >
                   <MaterialIcons
                     name={iconName(item.icon)}
-                    size={moderateScale(24)}
-                    color={item.id === 'home' ? colors.primary : colors.text}
+                    size={moderateScale(22)}
+                    color={item.id === 'home' ? menuAccent : colors.text}
                   />
                   <Text
                     style={[
                       styles.drawerMenuText,
-                      item.id === 'home' && styles.drawerMenuTextActive,
+                      item.id === 'home' && { color: menuAccent, fontWeight: '700' },
                     ]}
+                    numberOfLines={1}
                   >
                     {t(item.label)}
                   </Text>
                   {!!item.badge && (
-                    <View style={styles.newBadge}>
-                      <Text style={styles.newBadgeText}>{t(item.badge)}</Text>
+                    <View style={[styles.newBadge, { backgroundColor: menuColor }]}>
+                      <Text style={[styles.newBadgeText, { color: menuInk }]}>{t(item.badge)}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -416,10 +416,10 @@ export default function HomeScreen() {
             </ScrollView>
 
             {/* Drawer Footer */}
-            <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + verticalScale(16) }]}>
-              <TouchableOpacity style={styles.logoutButton} onPress={signInOrOut}>
-                <MaterialIcons name={customer ? 'logout' : 'login'} size={moderateScale(20)} color={colors.primary} />
-                <Text style={styles.logoutText}>{t(customer ? 'Sign Out' : 'Sign in')}</Text>
+            <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + verticalScale(8) }]}>
+              <TouchableOpacity style={styles.drawerMenuItem} onPress={signInOrOut}>
+                <MaterialIcons name={customer ? 'logout' : 'login'} size={moderateScale(22)} color={menuAccent} />
+                <Text style={[styles.drawerMenuText, { color: menuAccent }]}>{t(customer ? 'Sign Out' : 'Sign in')}</Text>
               </TouchableOpacity>
             </View>
           </Animated.View>
@@ -654,8 +654,10 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    width: width * 0.8,
+    width: drawerWidth,
     backgroundColor: '#FFFFFF',
+    borderTopRightRadius: moderateScale(20),
+    borderBottomRightRadius: moderateScale(20),
     zIndex: 101,
     ...Platform.select({
       ios: {
@@ -670,62 +672,47 @@ const styles = StyleSheet.create({
     }),
   },
   drawerHeader: {
-    backgroundColor: '#d60407',
-    paddingHorizontal: scale(24),
-    paddingVertical: verticalScale(24),
-    paddingTop: verticalScale(16),
-  },
-  drawerLogoContainer: {
-    alignSelf: 'flex-start',
-    // The logo is black, so it needs white behind it.
-    backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(16),
-    paddingHorizontal: moderateScale(14),
-    paddingVertical: moderateScale(10),
-    marginBottom: verticalScale(12),
+    borderTopRightRadius: moderateScale(20),
+    paddingHorizontal: scale(20),
+    paddingBottom: verticalScale(14),
   },
   drawerLogo: {
-    width: moderateScale(132),
-    height: moderateScale(64),
+    width: moderateScale(124),
+    height: moderateScale(60),
   },
   drawerBrandName: {
-    fontSize: moderateScale(24),
+    fontSize: moderateScale(16),
     fontWeight: '800',
-    color: '#FFFFFF',
+    marginTop: verticalScale(8),
   },
   drawerTagline: {
     fontSize: moderateScale(12),
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: verticalScale(4),
+    opacity: 0.85,
+    marginTop: verticalScale(2),
   },
   drawerContent: {
     flex: 1,
-    paddingTop: verticalScale(16),
+  },
+  drawerList: {
+    paddingHorizontal: scale(8),
+    paddingVertical: verticalScale(8),
   },
   drawerMenuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: scale(24),
-    paddingVertical: verticalScale(14),
-    gap: scale(16),
-  },
-  drawerMenuItemActive: {
-    backgroundColor: 'rgba(214, 4, 7, 0.08)',
-    borderRightWidth: 3,
-    borderRightColor: '#d60407',
+    minHeight: 44,
+    paddingHorizontal: scale(12),
+    paddingVertical: verticalScale(9),
+    borderRadius: moderateScale(12),
+    gap: scale(12),
   },
   drawerMenuText: {
-    fontSize: moderateScale(15),
+    fontSize: moderateScale(14),
     fontWeight: '600',
     color: '#1c0d15',
     flex: 1,
   },
-  drawerMenuTextActive: {
-    color: '#d60407',
-    fontWeight: '700',
-  },
   newBadge: {
-    backgroundColor: '#d60407',
     paddingHorizontal: scale(8),
     paddingVertical: verticalScale(2),
     borderRadius: moderateScale(10),
@@ -733,24 +720,12 @@ const styles = StyleSheet.create({
   newBadgeText: {
     fontSize: moderateScale(9),
     fontWeight: '800',
-    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   drawerFooter: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(214, 4, 7, 0.1)',
-    paddingHorizontal: scale(24),
-    paddingTop: verticalScale(16),
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: scale(12),
-    paddingVertical: verticalScale(12),
-  },
-  logoutText: {
-    fontSize: moderateScale(15),
-    fontWeight: '600',
-    color: '#d60407',
+    borderTopColor: 'rgba(28, 13, 21, 0.08)',
+    paddingHorizontal: scale(8),
+    paddingTop: verticalScale(8),
   },
 });

@@ -56,14 +56,19 @@ export function parseButtons(saved: unknown): ButtonLooks {
 const RED = '#d60407';
 const MIN_TOUCH = 44;
 
-/** White, or near-black on a color too light for white. */
-function readableOn(hex: string): string {
+function brightness(hex: string): number {
   const [r, g, b] = [1, 3, 5].map(i => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1c0d15' : '#FFFFFF';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/** White, or near-black on a color too light for white. */
+export const readableOn = (hex: string) => (brightness(hex) > 0.4 ? '#1c0d15' : '#FFFFFF');
+
+/** Under 3:1 against white, words and icons are hard to see. */
+export const tooLightOnWhite = (hex: string) => 1.05 / (brightness(hex) + 0.05) < 3;
 
 /** Turns a look into the numbers and colors a screen draws the button with. */
 export function drawButton(look: ButtonLook) {
