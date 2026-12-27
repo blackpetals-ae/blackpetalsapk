@@ -5,7 +5,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useAppConfig } from './appConfigContext';
 import { shopifyFetch } from './shopify';
 
-const BATCH = 50;
+// The most lines Shopify lists at once. The price filter asks for the whole shop.
+const BATCH = 250;
 const STALE_AFTER_MS = 10 * 60 * 1000;
 
 /** `share` is the part of the price still paid: 0.85 with 15% off. */
