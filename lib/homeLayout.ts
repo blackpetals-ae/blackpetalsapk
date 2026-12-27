@@ -1,6 +1,7 @@
 // The sections pages are made of, edited in the App Studio under "App builder".
 // Must match the Studio's src/shared/homeLayout.js.
 
+import { readColumns } from './columns';
 import { uaeDate } from './delivery';
 import { bool, color, day, https, int, list, obj, str, text } from './parse';
 
@@ -50,14 +51,14 @@ export type HomeSection = { id: string; enabled: boolean; style: SectionStyle } 
   | { type: 'announcement'; text: string; color: string; link: AppLink }
   | { type: 'slider'; autoplay: boolean; slides: Slide[] }
   | { type: 'quickActions' }
-  | { type: 'categories'; title: string; source: 'auto' | 'custom'; items: CategoryCard[] }
+  | { type: 'categories'; title: string; source: 'auto' | 'custom'; columns: number; items: CategoryCard[] }
   | { type: 'offers'; title: string; items: Offer[] }
   | { type: 'products'; title: string; collection: string; limit: number }
   | { type: 'image'; image: string; size: keyof typeof IMAGE_RATIOS; link: AppLink }
   | { type: 'text'; title: string; body: string; align: 'left' | 'center'; button: string; link: AppLink }
   | { type: 'video'; title: string; image: string; url: string }
   | { type: 'countdown'; title: string; endsAt: number; color: string; link: AppLink }
-  | { type: 'tiles'; title: string; layout: 'row' | 'grid'; items: CategoryCard[] }
+  | { type: 'tiles'; title: string; layout: 'row' | 'grid'; columns: number; items: CategoryCard[] }
   | { type: 'spacer'; height: number; line: boolean }
 );
 
@@ -92,7 +93,7 @@ export const DEFAULT_SECTIONS: HomeSection[] = [
     ],
   },
   { id: 'quick', type: 'quickActions', enabled: true, style: DEFAULT_STYLE },
-  { id: 'cats', type: 'categories', enabled: true, style: DEFAULT_STYLE, title: 'Shop by Category', source: 'auto', items: [] },
+  { id: 'cats', type: 'categories', enabled: true, style: DEFAULT_STYLE, title: 'Shop by Category', source: 'auto', columns: 2, items: [] },
 ];
 
 // The screens the Studio offers. Anything else is ignored, so a link can't open a
@@ -177,6 +178,7 @@ export function parseSection(o: Record<string, unknown>, i: number): HomeSection
         type: o.type,
         title: text(o.title, 'Shop by Category'),
         source: o.source === 'custom' ? 'custom' : 'auto',
+        columns: readColumns(o.columns, 2),
         items: list(o.items, [], parseCard),
       };
     case 'offers':
@@ -237,6 +239,7 @@ export function parseSection(o: Record<string, unknown>, i: number): HomeSection
         type: o.type,
         title: str(o.title),
         layout: o.layout === 'grid' ? 'grid' : 'row',
+        columns: readColumns(o.columns, 3),
         items: list(o.items, [], parseCard),
       };
     case 'spacer':

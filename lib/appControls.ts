@@ -3,6 +3,7 @@
 // something is published there.
 
 import { parseButtons, type ButtonLooks } from './buttons';
+import { readColumns } from './columns';
 import { MESSAGE_MAX } from './delivery';
 import { parseLink, type AppLink } from './homeLayout';
 import { bool, color, day, https, int, list, obj, str, strings, text } from './parse';
@@ -49,6 +50,8 @@ export type AppControls = {
     categoryTabs: string[];
     /** Collection handle -> shorter name. */
     nameOverrides: Record<string, string>;
+    /** Collections in a row on each screen that lists them. */
+    columns: { all: number; occasions: number; seasonal: number };
   };
   product: {
     addOnsEnabled: boolean;
@@ -168,6 +171,7 @@ export const DEFAULT_CONTROLS: AppControls = {
       'graduation-collection': 'Graduation',
       'miss-you-collection': 'Miss You',
     },
+    columns: { all: 2, occasions: 2, seasonal: 2 },
   },
   product: {
     addOnsEnabled: true,
@@ -222,6 +226,7 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
   const updates = obj(saved.updates);
 
   const overrides = collections.nameOverrides;
+  const columns = obj(collections.columns);
   const cutoff = str(store.sameDayCutoff);
   const minVersion = str(updates.minVersion);
 
@@ -274,6 +279,11 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
         overrides && typeof overrides === 'object'
           ? Object.fromEntries(Object.entries(obj(overrides)).map(([k, v]) => [k, str(v)]).filter(([, v]) => v))
           : d.collections.nameOverrides,
+      columns: {
+        all: readColumns(columns.all, d.collections.columns.all),
+        occasions: readColumns(columns.occasions, d.collections.columns.occasions),
+        seasonal: readColumns(columns.seasonal, d.collections.columns.seasonal),
+      },
     },
     product: {
       addOnsEnabled: bool(product.addOnsEnabled, d.product.addOnsEnabled),

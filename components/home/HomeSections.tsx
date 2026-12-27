@@ -16,12 +16,14 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { cornerOf, fitName, gridOf } from '../../lib/columns';
 import { collectionName, type AppConfig } from '../../lib/appConfig';
 import { useAppConfig } from '../../lib/appConfigContext';
 import { IMAGE_RATIOS, isLive, type AppLink, type CategoryCard, type HomeSection, type SectionStyle, type Slide } from '../../lib/homeLayout';
 import { useLanguage } from '../../lib/language';
 import { openVideo } from '../../lib/links';
 import { formatPrice, getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
+import { CollectionCard } from '../collection-card';
 import { iconName } from './icon-name';
 
 const { width, height } = Dimensions.get('window');
@@ -318,28 +320,24 @@ function Categories({ section, look, config, collections, onOpen }: SectionProps
             link: { type: 'screen', value: '/category' } as AppLink,
           }));
   if (!cards.length) return null;
+  const grid = gridOf(look.width, section.columns, scale(12));
 
   return (
     <Block title={section.title} look={look} onSeeAll={() => router.push('/collections?type=all' as any)}>
-      <View style={styles.categoriesGrid}>
+      <View style={[styles.grid, { gap: grid.gap }]}>
         {cards.map(card => (
-          <TouchableOpacity
+          <CollectionCard
             key={card.id}
-            style={[styles.categoryCard, { width: (look.width - scale(12)) / 2 - 1, borderRadius: look.radius }]}
-            activeOpacity={0.9}
+            grid={grid}
+            name={t(card.name)}
+            subtitle={t(card.subtitle)}
+            image={card.image}
+            radius={look.radius}
+            big={{ fontSize: moderateScale(18), padding: scale(16) }}
+            textColor={look.textColor}
+            scale={moderateScale}
             onPress={() => onOpen(card.link)}
-          >
-            <ImageBackground
-              source={card.image ? { uri: card.image } : undefined}
-              style={styles.categoryImage}
-              imageStyle={{ borderRadius: look.radius }}
-            >
-              <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.categoryGradient}>
-                <Text style={styles.categoryName}>{t(card.name)}</Text>
-                {!!card.subtitle && <Text style={styles.categoryItems}>{t(card.subtitle)}</Text>}
-              </LinearGradient>
-            </ImageBackground>
-          </TouchableOpacity>
+          />
         ))}
       </View>
     </Block>
@@ -520,29 +518,37 @@ function Countdown({ section, look, onOpen }: SectionProps & { section: SectionO
 function Tiles({ section, look, collections, onOpen }: SectionProps & { section: SectionOf<'tiles'> }) {
   const { t } = useLanguage();
   if (!section.items.length) return null;
-  const grid = section.layout === 'grid';
-  const size = grid ? (look.width - scale(12) * 2) / 3 - 1 : moderateScale(84);
-  const borderRadius = look.radius === RADIUS.round ? size / 2 : look.radius;
-  const tiles = section.items.map(tile => (
-    <TouchableOpacity
-      key={tile.id}
-      style={{ width: size }}
-      activeOpacity={0.9}
-      disabled={tile.link.type === 'none'}
-      onPress={() => onOpen(tile.link)}
-    >
-      <Image
-        source={{ uri: cardImage(tile, collections) || undefined }}
-        style={[styles.tileImage, { width: size, height: size, borderRadius }]}
-      />
-      <Text style={[styles.tileName, !!look.textColor && { color: look.textColor }]} numberOfLines={2}>
-        {t(tile.name)}
-      </Text>
-    </TouchableOpacity>
-  ));
+  const grid = section.layout === 'grid' ? gridOf(look.width, section.columns, scale(12)) : null;
+  const size = grid ? grid.width : moderateScale(84);
+  const borderRadius = look.radius === RADIUS.round ? size / 2 : cornerOf(look.radius, size);
+  const reach = grid?.nameReach ?? 0;
+  const fit = (name: string) =>
+    grid?.nameBelow ? fitName(name, size + reach * 2, grid.columns, 2, moderateScale) : { fontSize: moderateScale(12), numberOfLines: 2 };
+  const tiles = section.items.map(tile => {
+    const { fontSize, numberOfLines } = fit(t(tile.name));
+    return (
+      <TouchableOpacity
+        key={tile.id}
+        style={{ width: size }}
+        activeOpacity={0.9}
+        disabled={tile.link.type === 'none'}
+        onPress={() => onOpen(tile.link)}
+      >
+        <Image
+          source={{ uri: cardImage(tile, collections) || undefined }}
+          style={[styles.tileImage, { width: size, height: size, borderRadius }]}
+        />
+        <View style={{ marginHorizontal: -reach }}>
+          <Text style={[styles.tileName, { fontSize }, !!look.textColor && { color: look.textColor }]} numberOfLines={numberOfLines}>
+            {t(tile.name)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  });
   return (
     <Block title={section.title} look={look}>
-      {grid ? <View style={styles.categoriesGrid}>{tiles}</View> : <Row>{tiles}</Row>}
+      {grid ? <View style={[styles.grid, { gap: grid.gap }]}>{tiles}</View> : <Row>{tiles}</Row>}
     </Block>
   );
 }
@@ -603,7 +609,7 @@ const styles = StyleSheet.create({
   countdownNumber: { fontSize: moderateScale(20), fontWeight: '800', fontVariant: ['tabular-nums'] },
   countdownLabel: { fontSize: moderateScale(10), opacity: 0.85 },
   tileImage: { backgroundColor: '#f1e4e8' },
-  tileName: { color: '#1c0d15', fontSize: moderateScale(12), fontWeight: '600', textAlign: 'center', marginTop: verticalScale(6) },
+  tileName: { color: '#1c0d15', fontWeight: '600', textAlign: 'center', marginTop: verticalScale(6) },
   announcement: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -767,33 +773,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  categoriesGrid: {
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: scale(12),
-  },
-  categoryCard: {
-    aspectRatio: 4 / 5,
-    overflow: 'hidden',
-  },
-  categoryImage: {
-    flex: 1,
-  },
-  categoryGradient: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: scale(16),
-  },
-  categoryName: {
-    color: '#FFFFFF',
-    fontSize: moderateScale(18),
-    fontWeight: '700',
-  },
-  categoryItems: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: moderateScale(10),
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
   },
 });
