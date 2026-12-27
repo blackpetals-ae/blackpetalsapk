@@ -26,6 +26,7 @@ import { getProductsByCollection, thumb, type ShopifyCollection, type ShopifyPro
 import { CollectionCard } from '../collection-card';
 import { Price } from '../price';
 import { iconName } from './icon-name';
+import { Reviews } from './Reviews';
 
 const { width, height } = Dimensions.get('window');
 const scale = (size: number) => (width / 375) * size;
@@ -96,6 +97,8 @@ function Section({ section, ...props }: SectionProps & { section: HomeSection })
       return <Countdown section={section} {...props} />;
     case 'tiles':
       return <Tiles section={section} {...props} />;
+    case 'reviews':
+      return <GoogleReviews section={section} {...props} />;
     case 'spacer':
       return (
         <View style={[styles.spacer, { height: section.height }]}>{section.line && <View style={styles.line} />}</View>
@@ -550,6 +553,15 @@ function Tiles({ section, look, collections, onOpen }: SectionProps & { section:
   return (
     <Block title={section.title} look={look}>
       {grid ? <View style={[styles.grid, { gap: grid.gap }]}>{tiles}</View> : <Row>{tiles}</Row>}
+    </Block>
+  );
+}
+
+function GoogleReviews({ section, look }: SectionProps & { section: SectionOf<'reviews'> }) {
+  if (!section.items.length) return null;
+  return (
+    <Block title={section.title} look={look}>
+      <Reviews items={section.items} url={section.url} textColor={look.textColor} radius={look.radius} scale={moderateScale} />
     </Block>
   );
 }
