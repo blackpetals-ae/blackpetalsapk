@@ -21,7 +21,7 @@ export const PRICES: { id: string; label: string; min: number; max: number }[] =
   { id: '200-400', label: 'AED 200 to 400', min: 200, max: 400 },
   { id: '400-600', label: 'AED 400 to 600', min: 400, max: 600 },
   { id: '600-1000', label: 'AED 600 to 1000', min: 600, max: 1000 },
-  { id: '1000-', label: 'AED 1000 and above', min: 1000, max: Infinity },
+  { id: '1000-', label: 'AED 1000+', min: 1000, max: Infinity },
 ];
 
 export const countFilters = (f: Filters) =>
