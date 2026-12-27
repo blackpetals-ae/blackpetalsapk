@@ -21,12 +21,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import AddOnName from '../components/add-on-name';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
 import { Price, PriceText } from '../components/price';
-import { showsPart } from '../lib/pages';
+import { addOnsOf } from '../lib/columns';
+import { addOnColumns, showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
-import { addOnWidth, useAddOns } from '../lib/addons';
+import { useAddOns } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
@@ -110,6 +112,7 @@ export default function ProductDetailsScreen() {
   const { groups: addOnGroups, group: addOnGroup, pick: pickAddOnGroup } = useAddOns();
 
   const sections = useAppConfig().config.pages.product;
+  const addOnLook = addOnsOf(width - scale(24) * 2, addOnColumns(sections), 2, moderateScale);
 
   // An add-on can be in more than one collection; it is still one add-on.
   const addOns = [...new Map(addOnGroups.flatMap(g => g.items).map(a => [a.id, a])).values()];
@@ -374,13 +377,14 @@ export default function ProductDetailsScreen() {
                     key={addOnGroup?.handle}
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.addOnsContainer}
+                    contentContainerStyle={{ gap: addOnLook.gap }}
                   >
                     {addOnGroup?.items.map((addOn) => (
                       <TouchableOpacity
                         key={addOn.id}
                         style={[
                           styles.addOnCard,
+                          addOnLook.card,
                           selectedAddOns.includes(addOn.id) && styles.addOnCardActive,
                         ]}
                         onPress={() => toggleAddOn(addOn.id)}
@@ -388,8 +392,8 @@ export default function ProductDetailsScreen() {
                         <View style={styles.addOnImageContainer}>
                           <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
                         </View>
-                        <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
-                        <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={styles.addOnPrice} />
+                        <AddOnName name={addOn.name} fit={addOnLook.fitName} style={styles.addOnName} />
+                        <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={[styles.addOnPrice, addOnLook.price]} />
                         <TouchableOpacity
                           style={styles.addOnButton}
                           onPress={() => toggleAddOn(addOn.id)}
@@ -674,11 +678,7 @@ const styles = StyleSheet.create({
   sizeButtonTextActive: {
     color: '#FFFFFF',
   },
-  addOnsContainer: {
-    gap: scale(8),
-  },
   addOnCard: {
-    width: addOnWidth(width - scale(24) * 2, scale(8)),
     backgroundColor: colors.background,
     borderRadius: moderateScale(14),
     padding: scale(4),
