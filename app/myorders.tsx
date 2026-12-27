@@ -16,6 +16,8 @@ import { router } from 'expo-router';
 import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { getOrders, type OrderSummary } from '../lib/account';
+import { useLanguage } from '../lib/language';
+import { orderState } from '../lib/orderState';
 import { formatPrice } from '../lib/shopify';
 
 const colors = { primary: '#d60407', background: '#fafafa', card: '#fff', text: '#1c0d15', muted: '#6b7280', border: '#e5e7eb' };
@@ -26,18 +28,9 @@ const TABS = [
   { id: 'completed', label: 'Completed' },
 ];
 
-export function orderState(o: OrderSummary): { key: 'active' | 'completed' | 'cancelled'; label: string; bg: string; fg: string } {
-  const f = o.fulfillmentStatus;
-  if (o.financialStatus === 'REFUNDED' || o.financialStatus === 'VOIDED')
-    return { key: 'cancelled', label: 'Cancelled', bg: '#FEF2F2', fg: '#DC2626' };
-  if (f === 'FULFILLED') return { key: 'completed', label: 'Delivered', bg: '#F0FDF4', fg: '#16A34A' };
-  if (f === 'PARTIALLY_FULFILLED' || f === 'IN_PROGRESS' || f === 'SCHEDULED')
-    return { key: 'active', label: 'On its way', bg: '#FFF7ED', fg: '#EA580C' };
-  return { key: 'active', label: 'Preparing', bg: '#EFF6FF', fg: '#2563EB' };
-}
-
 export default function MyOrdersScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { token } = useAuth();
   const { addItem } = useCart();
   const [tab, setTab] = useState('all');
@@ -73,24 +66,24 @@ export default function MyOrdersScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.back}>
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>My Orders</Text>
+        <Text style={styles.title}>{t('My Orders')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       {!token ? (
         <View style={styles.center}>
           <MaterialIcons name="lock-outline" size={48} color={colors.muted} />
-          <Text style={styles.empty}>Sign in to see your orders and track deliveries.</Text>
+          <Text style={styles.empty}>{t('Sign in to see your orders and track deliveries.')}</Text>
           <TouchableOpacity style={styles.btn} onPress={() => router.push({ pathname: '/signin', params: { next: '/myorders' } })}>
-            <Text style={styles.btnText}>Sign in</Text>
+            <Text style={styles.btnText}>{t('Sign in')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <>
           <View style={styles.tabs}>
-            {TABS.map(t => (
-              <TouchableOpacity key={t.id} style={[styles.tab, tab === t.id && styles.tabActive]} onPress={() => setTab(t.id)}>
-                <Text style={[styles.tabText, tab === t.id && { color: '#fff' }]}>{t.label}</Text>
+            {TABS.map(({ id, label }) => (
+              <TouchableOpacity key={id} style={[styles.tab, tab === id && styles.tabActive]} onPress={() => setTab(id)}>
+                <Text style={[styles.tabText, tab === id && { color: '#fff' }]}>{t(label)}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -102,35 +95,35 @@ export default function MyOrdersScreen() {
               keyExtractor={o => o.id}
               contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 12 }}
               refreshControl={<RefreshControl refreshing={false} onRefresh={load} tintColor={colors.primary} />}
-              ListEmptyComponent={<Text style={[styles.empty, { textAlign: 'center', marginTop: 40 }]}>{error || 'No orders yet.'}</Text>}
+              ListEmptyComponent={<Text style={[styles.empty, { textAlign: 'center', marginTop: 40 }]}>{t(error || 'No orders yet.')}</Text>}
               renderItem={({ item: o }) => {
                 const st = orderState(o);
                 const first = o.items[0];
                 return (
                   <View style={styles.card}>
                     <View style={styles.cardTop}>
-                      <Text style={styles.orderName}>Order {o.name}</Text>
+                      <Text style={styles.orderName}>{t('Order {name}', { name: o.name })}</Text>
                       <View style={[styles.badge, { backgroundColor: st.bg }]}>
-                        <Text style={[styles.badgeText, { color: st.fg }]}>{st.label}</Text>
+                        <Text style={[styles.badgeText, { color: st.fg }]}>{t(st.label)}</Text>
                       </View>
                     </View>
                     <View style={styles.cardBody}>
                       {!!first?.image && <Image source={{ uri: first.image }} style={styles.img} />}
                       <View style={{ flex: 1 }}>
                         <Text style={styles.item} numberOfLines={2}>
-                          {first?.title}{o.items.length > 1 ? ` + ${o.items.length - 1} more` : ''}
+                          {first?.title}{o.items.length > 1 ? t(' + {n} more', { n: o.items.length - 1 }) : ''}
                         </Text>
                         <Text style={styles.sub}>
                           {new Date(o.processedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · {formatPrice(o.total, o.currency)}
                         </Text>
                         {!!o.attributes['Delivery Date'] && (
-                          <Text style={styles.sub}>{o.attributes['Pickup Location'] ? `Pickup, ${o.attributes['Pickup Location']}` : 'Delivery'}: {o.attributes['Delivery Date']} {o.attributes['Delivery Time'] ?? ''}</Text>
+                          <Text style={styles.sub}>{o.attributes['Pickup Location'] ? `${t('Pickup')}, ${o.attributes['Pickup Location']}` : t('Delivery')}: {o.attributes['Delivery Date']} {o.attributes['Delivery Time'] ?? ''}</Text>
                         )}
                       </View>
                     </View>
                     <View style={styles.actions}>
                       <TouchableOpacity style={styles.btn} onPress={() => router.push({ pathname: '/trackorder', params: { id: o.id } })}>
-                        <Text style={styles.btnText}>Track order</Text>
+                        <Text style={styles.btnText}>{t('Track order')}</Text>
                       </TouchableOpacity>
                     </View>
                   </View>

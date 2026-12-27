@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../lib/auth';
+import { useLanguage } from '../lib/language';
 import { getOrders, type OrderSummary } from '../lib/account';
 import { formatPrice } from '../lib/shopify';
 
@@ -11,6 +12,7 @@ const colors = { primary: '#d60407', background: '#fafafa', card: '#fff', text: 
 
 export default function TrackOrderScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const [order, setOrder] = useState<OrderSummary | null>(null);
@@ -35,14 +37,14 @@ export default function TrackOrderScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.back}>
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>{order ? `Order ${order.name}` : 'Track order'}</Text>
+        <Text style={styles.title}>{order ? t('Order {name}', { name: order.name }) : t('Track order')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : !order ? (
-        <View style={styles.center}><Text style={styles.muted}>Order not found.</Text></View>
+        <View style={styles.center}><Text style={styles.muted}>{t('Order not found.')}</Text></View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
           <View style={styles.card}>
@@ -56,14 +58,14 @@ export default function TrackOrderScreen() {
                     </View>
                     {i < steps.length - 1 && <View style={[styles.line, { backgroundColor: i < step ? colors.green : '#e5e7eb' }]} />}
                   </View>
-                  <Text style={[styles.stepText, { color: done ? colors.text : colors.muted }]}>{label}</Text>
+                  <Text style={[styles.stepText, { color: done ? colors.text : colors.muted }]}>{t(label)}</Text>
                 </View>
               );
             })}
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.h}>{order.attributes['Pickup Location'] ? 'Pickup' : 'Delivery'}</Text>
+            <Text style={styles.h}>{t(order.attributes['Pickup Location'] ? 'Pickup' : 'Delivery')}</Text>
             {!!order.attributes['Pickup Location'] && <Text style={styles.line2}>{order.attributes['Pickup Location']}</Text>}
             {!!order.attributes['Delivery Date'] && (
               <Text style={styles.line2}>{order.attributes['Delivery Date']} · {order.attributes['Delivery Time'] ?? ''}</Text>
@@ -75,20 +77,20 @@ export default function TrackOrderScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.h}>Items</Text>
+            <Text style={styles.h}>{t('Items')}</Text>
             {order.items.map((it, i) => (
               <Text key={i} style={styles.line2}>{it.quantity} × {it.title}</Text>
             ))}
-            <Text style={[styles.h, { marginTop: 10 }]}>Total {formatPrice(order.total, order.currency)}</Text>
+            <Text style={[styles.h, { marginTop: 10 }]}>{t('Total')} {formatPrice(order.total, order.currency)}</Text>
           </View>
 
-          {order.tracking.map((t, i) => (
-            <TouchableOpacity key={i} style={styles.btn} onPress={() => t.url && Linking.openURL(t.url)}>
-              <Text style={styles.btnText}>Track shipment {t.number ? `(${t.number})` : ''}</Text>
+          {order.tracking.map(({ url, number }, i) => (
+            <TouchableOpacity key={i} style={styles.btn} onPress={() => url && Linking.openURL(url)}>
+              <Text style={styles.btnText}>{t('Track shipment')} {number ? `(${number})` : ''}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity style={[styles.btn, { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.primary }]} onPress={() => Linking.openURL(order.statusUrl)}>
-            <Text style={[styles.btnText, { color: colors.primary }]}>View full order status</Text>
+            <Text style={[styles.btnText, { color: colors.primary }]}>{t('View full order status')}</Text>
           </TouchableOpacity>
         </ScrollView>
       )}

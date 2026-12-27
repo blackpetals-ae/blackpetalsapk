@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PageSections } from '../components/page-sections';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const PAD = (Dimensions.get('window').width / 375) * 16;
@@ -19,6 +20,7 @@ const colors = {
 // A page made in the App Studio, such as "Eid offers".
 export default function CustomPageScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { config, ready } = useAppConfig();
   const refreshControl = usePullToRefresh();
@@ -30,12 +32,12 @@ export default function CustomPageScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
-          accessibilityLabel="Back"
+          accessibilityLabel={t('Back')}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         >
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{page?.title}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{page && t(page.title)}</Text>
         <View style={styles.backButton} />
       </View>
 
@@ -47,7 +49,7 @@ export default function CustomPageScreen() {
         {page ? (
           <PageSections sections={page.sections} gutter={PAD} />
         ) : ready ? (
-          <Text style={styles.stateText}>This page is no longer available.</Text>
+          <Text style={styles.stateText}>{t('This page is no longer available.')}</Text>
         ) : (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
         )}

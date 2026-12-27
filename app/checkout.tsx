@@ -18,6 +18,7 @@ import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address } from '../lib/account';
 import type { AppConfig } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { deliveryDays, emirateCode, normalizePhone, slotsFor, type DeliveryType } from '../lib/delivery';
 import { findNewOrder, getPendingPayment, openPaymentPage, setPendingPayment, type PendingPayment } from '../lib/payment';
@@ -45,6 +46,7 @@ const emptyAddress = (first: string, last: string, phone: string): Address => ({
 
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { items, subtotal, currency, discountCode, clear, lineTotal } = useCart();
   const { token, customer, refresh, getToken } = useAuth();
 
@@ -135,7 +137,7 @@ export default function CheckoutScreen() {
     try {
       await work();
     } catch (e: any) {
-      setError(e.message ?? 'Something went wrong. Please try again.');
+      setError(t(e.message ?? 'Something went wrong. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -145,7 +147,7 @@ export default function CheckoutScreen() {
   const validate = (current: AppConfig): string => {
     if (!current.store.ordersOpen) return current.store.closedMessage;
     if (!days.length) return 'There are no dates to choose right now. Please check back soon.';
-    if (!slot) return `Please choose a ${pickup ? 'pickup' : 'delivery'} time.`;
+    if (!slot) return pickup ? 'Please choose a pickup time.' : 'Please choose a delivery time.';
     const stillOpen =
       deliveryDays(current.store, current.timeSlots).some(d => d.value === date) &&
       slotsFor(date, current.timeSlots).includes(slot);
@@ -158,7 +160,7 @@ export default function CheckoutScreen() {
     if (!address) return 'Please choose a delivery address.';
     const code = emirateCode(address.province);
     if (code && !current.emirates.some(e => emirateCode(e) === code))
-      return `We only deliver to ${current.emirates.join(', ')} right now. Please choose another address.`;
+      return t('We only deliver to {places} right now. Please choose another address.', { places: current.emirates.map(e => t(e)).join(', ') });
     if (!adding) return '';
     if (!form.firstName.trim() || !form.phone.trim() || !form.address1.trim())
       return "Please enter the recipient's name, phone and address.";
@@ -219,26 +221,27 @@ export default function CheckoutScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.back}>
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Delivery details</Text>
+        <Text style={styles.title}>{t('Delivery details')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       {pending && !busy && (
         <View style={styles.pending}>
-          <Text style={styles.addrName}>We can&apos;t see your order yet</Text>
+          <Text style={styles.addrName}>{t("We can't see your order yet")}</Text>
           <Text style={styles.addrLine}>
-            If you have paid, please don&apos;t pay again. Your order can take a minute to appear, and Shopify emails you a
-            confirmation. If you left before paying, your cart is still saved.
+            {t(
+              "If you have paid, please don't pay again. Your order can take a minute to appear, and Shopify emails you a confirmation. If you left before paying, your cart is still saved.",
+            )}
           </Text>
           <View style={styles.wrap}>
             <TouchableOpacity style={styles.slot} onPress={() => run(() => checkPayment(pending))}>
-              <Text style={styles.chipText}>Check again</Text>
+              <Text style={styles.chipText}>{t('Check again')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.slot} onPress={() => run(() => openPayment(pending))}>
-              <Text style={styles.chipText}>Back to payment page</Text>
+              <Text style={styles.chipText}>{t('Back to payment page')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.slot} onPress={() => router.push('/myorders')}>
-              <Text style={styles.chipText}>My orders</Text>
+              <Text style={styles.chipText}>{t('My orders')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -247,16 +250,16 @@ export default function CheckoutScreen() {
       <ScrollView refreshControl={refreshControl} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 120 }}>
         {config.pickupEnabled && (
           <View style={[styles.row, { marginBottom: 20 }]}>
-            {(['Delivery', 'Pickup'] as const).map(t => (
-              <TouchableOpacity key={t} style={[styles.slot, styles.typeChip, type === t && styles.chipActive]} onPress={() => setType(t)}>
-                <Text style={[styles.chipText, type === t && styles.chipTextActive]}>{t === 'Pickup' ? 'Pick up from a shop' : t}</Text>
+            {(['Delivery', 'Pickup'] as const).map(option => (
+              <TouchableOpacity key={option} style={[styles.slot, styles.typeChip, type === option && styles.chipActive]} onPress={() => setType(option)}>
+                <Text style={[styles.chipText, type === option && styles.chipTextActive]}>{t(option === 'Pickup' ? 'Pick up from a shop' : option)}</Text>
               </TouchableOpacity>
             ))}
           </View>
         )}
 
-        <Text style={styles.h}>{pickup ? 'Pickup' : 'Delivery'} date</Text>
-        {!days.length && <Text style={styles.note}>There are no dates to choose right now. Please check back soon.</Text>}
+        <Text style={styles.h}>{t(pickup ? 'Pickup date' : 'Delivery date')}</Text>
+        {!days.length && <Text style={styles.note}>{t('There are no dates to choose right now. Please check back soon.')}</Text>}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
           {days.map(d => (
             <TouchableOpacity
@@ -264,23 +267,23 @@ export default function CheckoutScreen() {
               style={[styles.dateChip, date === d.value && styles.chipActive]}
               onPress={() => setDate(d.value)}
             >
-              <Text style={[styles.chipText, date === d.value && styles.chipTextActive]}>{d.label}</Text>
-              <Text style={[styles.chipSub, date === d.value && styles.chipTextActive]}>{d.sub}</Text>
+              <Text style={[styles.chipText, date === d.value && styles.chipTextActive]}>{t(d.label)}</Text>
+              <Text style={[styles.chipSub, date === d.value && styles.chipTextActive]}>{d.sub.replace(/[a-z]+/i, month => t(month))}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
-        <Text style={styles.h}>{pickup ? 'Pickup' : 'Delivery'} time</Text>
+        <Text style={styles.h}>{t(pickup ? 'Pickup time' : 'Delivery time')}</Text>
         <View style={styles.wrap}>
-          {slots.map(t => (
-            <TouchableOpacity key={t} style={[styles.slot, slot === t && styles.chipActive]} onPress={() => setSlot(t)}>
-              <Text style={[styles.chipText, slot === t && styles.chipTextActive]}>{t}</Text>
+          {slots.map(time => (
+            <TouchableOpacity key={time} style={[styles.slot, slot === time && styles.chipActive]} onPress={() => setSlot(time)}>
+              <Text style={[styles.chipText, slot === time && styles.chipTextActive]}>{time}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
         {pickup ? (
           <>
-            <Text style={[styles.h, { marginTop: 24 }]}>Pick up from</Text>
+            <Text style={[styles.h, { marginTop: 24 }]}>{t('Pick up from')}</Text>
             <View style={styles.wrap}>
               {pickupShops.map(p => (
                 <TouchableOpacity key={p.name} style={[styles.slot, shop === p.name && styles.chipActive]} onPress={() => setShop(p.name)}>
@@ -292,7 +295,7 @@ export default function CheckoutScreen() {
           </>
         ) : (
           <>
-            <Text style={[styles.h, { marginTop: 24 }]}>Deliver to</Text>
+            <Text style={[styles.h, { marginTop: 24 }]}>{t('Deliver to')}</Text>
             {saved.map(a => (
               <TouchableOpacity
                 key={a.id}
@@ -315,18 +318,18 @@ export default function CheckoutScreen() {
             ))}
             <TouchableOpacity style={[styles.addrCard, adding && styles.addrActive]} onPress={() => setAdding(true)}>
               <MaterialIcons name="add-circle-outline" size={22} color={colors.primary} />
-              <Text style={[styles.addrName, { marginLeft: 10 }]}>Add a new address</Text>
+              <Text style={[styles.addrName, { marginLeft: 10 }]}>{t('Add a new address')}</Text>
             </TouchableOpacity>
 
             {adding && (
               <View style={styles.form}>
                 <View style={styles.row}>
-                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Recipient first name" value={form.firstName} onChangeText={v => set('firstName', v)} />
-                  <TextInput style={[styles.input, { flex: 1 }]} placeholder="Last name" value={form.lastName} onChangeText={v => set('lastName', v)} />
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder={t('Recipient first name')} value={form.firstName} onChangeText={v => set('firstName', v)} />
+                  <TextInput style={[styles.input, { flex: 1 }]} placeholder={t('Last name')} value={form.lastName} onChangeText={v => set('lastName', v)} />
                 </View>
-                <TextInput style={styles.input} placeholder="Recipient phone (050 123 4567)" keyboardType="phone-pad" value={form.phone} onChangeText={v => set('phone', v)} />
-                <TextInput style={styles.input} placeholder="Street / area / building" value={form.address1} onChangeText={v => set('address1', v)} />
-                <TextInput style={styles.input} placeholder="Apartment / villa / floor (optional)" value={form.address2} onChangeText={v => set('address2', v)} />
+                <TextInput style={styles.input} placeholder={t('Recipient phone (050 123 4567)')} keyboardType="phone-pad" value={form.phone} onChangeText={v => set('phone', v)} />
+                <TextInput style={styles.input} placeholder={t('Street / area / building')} value={form.address1} onChangeText={v => set('address1', v)} />
+                <TextInput style={styles.input} placeholder={t('Apartment / villa / floor (optional)')} value={form.address2} onChangeText={v => set('address2', v)} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   {emirates.map(em => (
                     <TouchableOpacity
@@ -334,17 +337,17 @@ export default function CheckoutScreen() {
                       style={[styles.slot, { marginRight: 8 }, form.province === em && styles.chipActive]}
                       onPress={() => setForm(f => ({ ...f, city: em, province: em }))}
                     >
-                      <Text style={[styles.chipText, form.province === em && styles.chipTextActive]}>{em}</Text>
+                      <Text style={[styles.chipText, form.province === em && styles.chipTextActive]}>{t(em)}</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
-                <Text style={styles.note}>This address is saved to your account for faster reordering.</Text>
+                <Text style={styles.note}>{t('This address is saved to your account for faster reordering.')}</Text>
               </View>
             )}
           </>
         )}
 
-        <Text style={[styles.h, { marginTop: 24 }]}>Order summary</Text>
+        <Text style={[styles.h, { marginTop: 24 }]}>{t('Order summary')}</Text>
         <View style={styles.summary}>
           {items.map(i => (
             <View key={i.lineId} style={{ marginBottom: 10 }}>
@@ -353,43 +356,43 @@ export default function CheckoutScreen() {
                 <Text style={styles.sumName}>{formatPrice(lineTotal(i), i.currency)}</Text>
               </View>
               {i.addOns.length > 0 && <Text style={styles.sumSub}>+ {i.addOns.map(a => a.name).join(', ')}</Text>}
-              {!!i.message && <Text style={styles.sumSub}>Message: “{i.message}”</Text>}
+              {!!i.message && <Text style={styles.sumSub}>{t('Message')}: “{i.message}”</Text>}
             </View>
           ))}
           <View style={styles.sumRow}>
-            <Text style={styles.sumSub}>Subtotal</Text>
+            <Text style={styles.sumSub}>{t('Subtotal')}</Text>
             <Text style={styles.sumSub}>{formatPrice(subtotal, currency)}</Text>
           </View>
           {!!discountCode && (
             <View style={styles.sumRow}>
-              <Text style={styles.sumSub}>Discount ({discountCode})</Text>
+              <Text style={styles.sumSub}>{t('Discount')} ({discountCode})</Text>
               <Text style={[styles.sumSub, { color: '#2D6A4F' }]}>-{formatPrice(Math.max(0, subtotal - itemsTotal), currency)}</Text>
             </View>
           )}
           <View style={styles.sumRow}>
-            <Text style={styles.sumSub}>{pickup ? 'Shop pickup' : 'Delivery'}</Text>
+            <Text style={styles.sumSub}>{t(pickup ? 'Shop pickup' : 'Delivery')}</Text>
             <Text style={styles.sumSub}>
-              {pickup || fee === 0 ? 'Free' : fee === null ? 'Shown on the payment page' : formatPrice(fee, currency)}
+              {pickup || fee === 0 ? t('Free') : fee === null ? t('Shown on the payment page') : formatPrice(fee, currency)}
             </Text>
           </View>
           <View style={[styles.sumRow, { marginTop: 6 }]}>
-            <Text style={styles.sumTotal}>Total</Text>
+            <Text style={styles.sumTotal}>{t('Total')}</Text>
             <Text style={styles.sumTotal}>{formatPrice(total, currency)}</Text>
           </View>
-          {!!store.checkoutNote && <Text style={styles.note}>{store.checkoutNote}</Text>}
+          {!!store.checkoutNote && <Text style={styles.note}>{t(store.checkoutNote)}</Text>}
         </View>
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
         {!!(error || !store.ordersOpen) && (
-          <Text style={{ color: colors.primary, marginBottom: 10 }}>{error || store.closedMessage}</Text>
+          <Text style={{ color: colors.primary, marginBottom: 10 }}>{error || t(store.closedMessage)}</Text>
         )}
         <TouchableOpacity
           style={[styles.payBtn, (busy || !store.ordersOpen) && { opacity: 0.6 }]}
           disabled={busy || !items.length || !store.ordersOpen}
           onPress={pay}
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>Continue to secure payment</Text>}
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.payText}>{t('Continue to secure payment')}</Text>}
         </TouchableOpacity>
       </View>
     </View>

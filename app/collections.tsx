@@ -22,6 +22,7 @@ import {
 } from '../lib/shopify';
 import { collectionName } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width } = Dimensions.get('window');
@@ -48,6 +49,7 @@ const TITLES = {
 //   type=seasonal  grouped like the website's Seasonal Collections dropdown
 export default function CollectionsScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { type: rawType } = useLocalSearchParams<{ type?: string }>();
   const type = (rawType === 'occasions' || rawType === 'seasonal' ? rawType : 'all') as keyof typeof TITLES;
 
@@ -90,10 +92,10 @@ export default function CollectionsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="dark-content" />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backButton} accessibilityLabel={t('Back')} onPress={() => router.back()}>
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{TITLES[type]}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{t(TITLES[type])}</Text>
         <View style={styles.backButton} />
       </View>
 
@@ -103,20 +105,20 @@ export default function CollectionsScreen() {
         contentContainerStyle={{ padding: PAD, paddingBottom: insets.bottom + 40 }}
       >
         {loading && <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />}
-        {!loading && error && <Text style={styles.stateText}>{error}</Text>}
+        {!loading && error && <Text style={styles.stateText}>{t(error)}</Text>}
         {!loading && !error && groups.length === 0 && (
-          <Text style={styles.stateText}>No collections found</Text>
+          <Text style={styles.stateText}>{t('No collections found')}</Text>
         )}
 
         {groups.map(group => (
           <View key={group.title || 'all'} style={styles.group}>
-            {!!group.title && <Text style={styles.groupTitle}>{group.title}</Text>}
+            {!!group.title && <Text style={styles.groupTitle}>{t(group.title)}</Text>}
             <View style={styles.grid}>
               {group.items.map(c => (
                 <TouchableOpacity key={c.handle} style={styles.card} activeOpacity={0.9} onPress={() => open(c)}>
                   <ImageBackground source={{ uri: c.image }} style={styles.cardImage} imageStyle={styles.cardImageStyle}>
                     <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.cardGradient}>
-                      <Text style={styles.cardName} numberOfLines={2}>{c.name}</Text>
+                      <Text style={styles.cardName} numberOfLines={2}>{t(c.name)}</Text>
                     </LinearGradient>
                   </ImageBackground>
                 </TouchableOpacity>

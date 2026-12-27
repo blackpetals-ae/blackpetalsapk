@@ -22,6 +22,7 @@ import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width, height } = Dimensions.get('window');
@@ -68,6 +69,7 @@ interface AddOn {
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const {
     items: cartItems,
     addItem,
@@ -194,12 +196,10 @@ export default function CartScreen() {
           <MaterialIcons name="arrow-back-ios" size={moderateScale(24)} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Shopping Cart</Text>
-          <Text style={styles.headerSubtitle}>{itemCount} Item{itemCount !== 1 ? 's' : ''}</Text>
+          <Text style={styles.headerTitle}>{t('Shopping Cart')}</Text>
+          <Text style={styles.headerSubtitle}>{t(itemCount === 1 ? '{n} Item' : '{n} Items', { n: itemCount })}</Text>
         </View>
-        <TouchableOpacity style={styles.headerButton}>
-          <MaterialIcons name="more-horiz" size={moderateScale(24)} color={colors.text} />
-        </TouchableOpacity>
+        <View style={styles.headerButton} />
       </View>
 
       <ScrollView
@@ -216,13 +216,13 @@ export default function CartScreen() {
                   {cartItems.length === 0 ? (
                     <View style={styles.emptyCart}>
                       <MaterialIcons name="shopping-cart" size={moderateScale(64)} color={colors.border} />
-                      <Text style={styles.emptyTitle}>Your cart is empty</Text>
-                      <Text style={styles.emptySubtitle}>Add some beautiful flowers!</Text>
+                      <Text style={styles.emptyTitle}>{t('Your cart is empty')}</Text>
+                      <Text style={styles.emptySubtitle}>{t('Add some beautiful flowers!')}</Text>
                       <TouchableOpacity
                         style={styles.shopButton}
                         onPress={() => router.push('/category')}
                       >
-                        <Text style={styles.shopButtonText}>Start Shopping</Text>
+                        <Text style={styles.shopButtonText}>{t('Start Shopping')}</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -240,7 +240,7 @@ export default function CartScreen() {
                             {[item.size, ...item.addOns.map((a) => a.name)].filter(Boolean).join(' · ')}
                           </Text>
                           {!!item.message && (
-                            <Text style={styles.itemVariant}>Message: “{item.message}”</Text>
+                            <Text style={styles.itemVariant}>{t('Message')}: “{item.message}”</Text>
                           )}
                           <View style={styles.itemFooter}>
                             <View style={styles.quantityControl}>
@@ -268,7 +268,7 @@ export default function CartScreen() {
               ),
               addOns: cartItems.length > 0 && addOnsEnabled && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>{settings.cartAddOnsTitle}</Text>
+                  <Text style={styles.sectionTitle}>{t(settings.cartAddOnsTitle)}</Text>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -310,19 +310,19 @@ export default function CartScreen() {
               ),
               coupon: cartItems.length > 0 && (store.couponsEnabled || !!discountCode) && (
                 <View style={styles.section}>
-                  <Text style={styles.couponLabel}>Discount code</Text>
-                  {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{couponError}</Text>}
+                  <Text style={styles.couponLabel}>{t('Discount code')}</Text>
+                  {!!couponError && <Text style={{ color: colors.primary, marginBottom: 6 }}>{t(couponError)}</Text>}
                   {discountCode ? (
                     <View style={styles.couponCard}>
                       <View style={styles.couponLeft}>
                         <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.primary} />
                         <View>
                           <Text style={styles.couponCode}>{discountCode}</Text>
-                          <Text style={styles.couponSuccess}>Applied successfully!</Text>
+                          <Text style={styles.couponSuccess}>{t('Applied successfully!')}</Text>
                         </View>
                       </View>
                       <TouchableOpacity onPress={removeCoupon}>
-                        <Text style={styles.couponRemove}>Remove</Text>
+                        <Text style={styles.couponRemove}>{t('Remove')}</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -330,7 +330,7 @@ export default function CartScreen() {
                       <MaterialIcons name="local-activity" size={moderateScale(24)} color={colors.textMuted} />
                       <TextInput
                         style={[styles.couponPlaceholder, { color: colors.text, padding: 0 }]}
-                        placeholder="Enter discount code"
+                        placeholder={t('Enter discount code')}
                         placeholderTextColor={colors.textMuted}
                         value={couponInput}
                         onChangeText={setCouponInput}
@@ -338,7 +338,7 @@ export default function CartScreen() {
                         autoCorrect={false}
                       />
                       <TouchableOpacity style={styles.applyButton} onPress={applyCoupon} disabled={couponBusy}>
-                        <Text style={styles.applyButtonText}>{couponBusy ? '…' : 'Apply'}</Text>
+                        <Text style={styles.applyButtonText}>{couponBusy ? '…' : t('Apply')}</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -347,29 +347,29 @@ export default function CartScreen() {
               totals: cartItems.length > 0 && (
                 <View style={styles.section}>
                   <View style={styles.priceRow}>
-                    <Text style={styles.priceLabel}>Subtotal</Text>
+                    <Text style={styles.priceLabel}>{t('Subtotal')}</Text>
                     <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
                   </View>
                   {discountCode && discount > 0 && (
                     <View style={styles.priceRow}>
-                      <Text style={styles.priceLabel}>Discount ({discountCode})</Text>
+                      <Text style={styles.priceLabel}>{t('Discount')} ({discountCode})</Text>
                       <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
                     </View>
                   )}
                   <View style={styles.priceRow}>
-                    <Text style={styles.priceLabel}>Delivery</Text>
+                    <Text style={styles.priceLabel}>{t('Delivery')}</Text>
                     {deliveryFee === 0 ? (
                       <View style={styles.freeBadge}>
-                        <Text style={styles.freeText}>{store.cartDeliveryLabel}</Text>
+                        <Text style={styles.freeText}>{t(store.cartDeliveryLabel)}</Text>
                       </View>
                     ) : (
                       <Text style={styles.priceValue}>
-                        {deliveryFee === null ? 'Shown at checkout' : formatPrice(deliveryFee, currency)}
+                        {deliveryFee === null ? t('Shown at checkout') : formatPrice(deliveryFee, currency)}
                       </Text>
                     )}
                   </View>
                   <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Total</Text>
+                    <Text style={styles.totalLabel}>{t('Total')}</Text>
                     <Text style={styles.totalValue}>{formatPrice(total, currency)}</Text>
                   </View>
                 </View>
@@ -382,10 +382,10 @@ export default function CartScreen() {
       {/* Bottom Checkout Bar */}
       {cartItems.length > 0 && (
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + verticalScale(16) }]}>
-          {!store.ordersOpen && <Text style={styles.closedMessage}>{store.closedMessage}</Text>}
+          {!store.ordersOpen && <Text style={styles.closedMessage}>{t(store.closedMessage)}</Text>}
           <View style={styles.bottomBarContent}>
             <View style={styles.totalPayContainer}>
-              <Text style={styles.totalPayLabel}>TOTAL PAY</Text>
+              <Text style={styles.totalPayLabel}>{t('TOTAL PAY')}</Text>
               <Text style={styles.totalPayValue}>{formatPrice(total, currency)}</Text>
             </View>
             <TouchableOpacity
@@ -400,7 +400,7 @@ export default function CartScreen() {
                 end={{ x: 1, y: 1 }}
                 style={styles.checkoutGradient}
               >
-                <Text style={styles.checkoutText}>Proceed to Checkout</Text>
+                <Text style={styles.checkoutText}>{t('Proceed to Checkout')}</Text>
                 <MaterialIcons name="arrow-forward" size={moderateScale(20)} color="#FFFFFF" />
               </LinearGradient>
             </TouchableOpacity>

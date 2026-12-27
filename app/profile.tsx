@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { deleteAddress } from '../lib/account';
 import { APP_VERSION } from '../lib/changelog';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { DELETE_ACCOUNT_URL, openUrl, supportUrls } from '../lib/links';
 
@@ -15,19 +16,23 @@ const primary = '#d60407';
 const text = '#1c0d15';
 const muted = '#6b7280';
 
-const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => (
-  <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
-    <View style={styles.rowIcon}>
-      <MaterialIcons name={icon} size={22} color={primary} />
-    </View>
-    <Text style={styles.rowLabel}>{label}</Text>
-    {!!value && <Text style={{ color: muted, marginRight: 4 }}>{value}</Text>}
-    <MaterialIcons name="chevron-right" size={22} color="#cbd5e1" />
-  </TouchableOpacity>
-);
+const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => {
+  const { t } = useLanguage();
+  return (
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
+      <View style={styles.rowIcon}>
+        <MaterialIcons name={icon} size={22} color={primary} />
+      </View>
+      <Text style={styles.rowLabel}>{t(label)}</Text>
+      {!!value && <Text style={{ color: muted, marginRight: 4 }}>{value}</Text>}
+      <MaterialIcons name="chevron-right" size={22} color="#cbd5e1" />
+    </TouchableOpacity>
+  );
+};
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { customer, token, signOut, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const { support } = useAppConfig().config;
@@ -40,10 +45,10 @@ export default function ProfileScreen() {
 
   const removeAddress = (id?: string) => {
     if (!id || !token) return;
-    Alert.alert('Delete address?', 'This removes it from your account.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Delete address?'), t('This removes it from your account.'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: async () => {
           setBusy(true);
@@ -51,7 +56,7 @@ export default function ProfileScreen() {
             await deleteAddress(token, id);
             await refresh();
           } catch (e: any) {
-            Alert.alert('Could not delete', e.message ?? 'Try again');
+            Alert.alert(t('Could not delete'), e.message ?? t('Try again'));
           } finally {
             setBusy(false);
           }
@@ -71,7 +76,7 @@ export default function ProfileScreen() {
         <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}>
           <MaterialIcons name="arrow-back" size={24} color={text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Account</Text>
+        <Text style={styles.headerTitle}>{t('My Account')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -82,28 +87,28 @@ export default function ProfileScreen() {
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>{initial}</Text>
               </View>
-              <Text style={styles.name}>{name || 'Welcome'}</Text>
+              <Text style={styles.name}>{name || t('Welcome')}</Text>
               <Text style={styles.email}>{customer.email}</Text>
               {!!customer.phone && <Text style={styles.email}>{customer.phone}</Text>}
               <TouchableOpacity
                 onPress={() => Linking.openURL('https://blackpetals.ae/account')}
                 style={{ marginTop: 10 }}
               >
-                <Text style={{ color: primary, fontWeight: '600' }}>Edit name / email on website</Text>
+                <Text style={{ color: primary, fontWeight: '600' }}>{t('Edit name / email on website')}</Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.section}>Orders</Text>
+            <Text style={styles.section}>{t('Orders')}</Text>
             <View style={styles.card}>
               <Row icon="local-florist" label="My orders" onPress={() => router.push('/myorders')} />
               <Row icon="local-shipping" label="Track an order" onPress={() => router.push('/trackorder')} />
             </View>
 
-            <Text style={styles.section}>Saved addresses</Text>
+            <Text style={styles.section}>{t('Saved addresses')}</Text>
             <View style={styles.card}>
               {customer.addresses.length === 0 && (
                 <Text style={{ color: muted, padding: 16 }}>
-                  No saved addresses yet. You can save one while checking out.
+                  {t('No saved addresses yet. You can save one while checking out.')}
                 </Text>
               )}
               {customer.addresses.map(a => (
@@ -112,7 +117,7 @@ export default function ProfileScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: text, fontWeight: '600' }}>
                       {`${a.firstName} ${a.lastName}`.trim()}
-                      {a.id === customer.defaultAddressId ? '  · Default' : ''}
+                      {a.id === customer.defaultAddressId ? `  · ${t('Default')}` : ''}
                     </Text>
                     <Text style={{ color: muted, marginTop: 2 }}>
                       {[a.address1, a.address2, a.city].filter(Boolean).join(', ')}
@@ -131,17 +136,17 @@ export default function ProfileScreen() {
             <View style={styles.avatar}>
               <MaterialIcons name="person" size={44} color={primary} />
             </View>
-            <Text style={styles.name}>Guest</Text>
-            <Text style={styles.email}>Sign in to see your orders, tracking and saved addresses.</Text>
+            <Text style={styles.name}>{t('Guest')}</Text>
+            <Text style={styles.email}>{t('Sign in to see your orders, tracking and saved addresses.')}</Text>
             <TouchableOpacity style={styles.cta} onPress={() => router.push('/signin')}>
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Sign in / Create account</Text>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{t('Sign in / Create account')}</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {!!(contact.whatsapp || contact.phone || contact.email || instagram) && (
           <>
-            <Text style={styles.section}>Contact us</Text>
+            <Text style={styles.section}>{t('Contact us')}</Text>
             <View style={styles.card}>
               {!!contact.whatsapp && <Row icon="chat" label="WhatsApp" onPress={() => openUrl(contact.whatsapp)} />}
               {!!contact.phone && <Row icon="phone" label="Call us" value={support.phone} onPress={() => openUrl(contact.phone)} />}
@@ -151,7 +156,7 @@ export default function ProfileScreen() {
           </>
         )}
 
-        <Text style={styles.section}>About</Text>
+        <Text style={styles.section}>{t('About')}</Text>
         <View style={styles.card}>
           <Row icon="history" label="Update log" value={`v${APP_VERSION}`} onPress={() => router.push('/updatelog')} />
           {!!support.privacyUrl && (
@@ -161,13 +166,13 @@ export default function ProfileScreen() {
           <Row icon="delete-outline" label="Delete my account" onPress={() => openUrl(DELETE_ACCOUNT_URL)} />
         </View>
         <Text style={styles.build}>
-          Version {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}
+          {t('Version')} {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}
         </Text>
 
         {customer && (
           <TouchableOpacity style={styles.logout} onPress={logout} activeOpacity={0.8}>
             <MaterialIcons name="logout" size={22} color="#ef4444" />
-            <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 16 }}>Sign out</Text>
+            <Text style={{ color: '#ef4444', fontWeight: '700', fontSize: 16 }}>{t('Sign out')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>

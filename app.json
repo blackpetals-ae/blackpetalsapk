@@ -43,7 +43,14 @@
       "expo-font",
       "expo-web-browser",
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Black Petals Flowers to use the microphone so you can search by voice.",
+          "speechRecognitionPermission": "Allow Black Petals Flowers to turn what you say into a search."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
