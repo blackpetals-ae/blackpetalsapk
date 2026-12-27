@@ -25,6 +25,7 @@ export function FilterSheet({ visible, filters, count, onChange, onClose }: Prop
       style={[styles.choice, active && styles.choiceActive]}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
+      hitSlop={{ top: 4, bottom: 4 }}
       onPress={onPress}
     >
       <Text style={[styles.choiceText, active && styles.choiceTextActive]}>{t(label)}</Text>
@@ -35,11 +36,11 @@ export function FilterSheet({ visible, filters, count, onChange, onClose }: Prop
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.cover}>
         <Pressable style={styles.outside} accessibilityLabel={t('Close')} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
           <View style={styles.header}>
             <Text style={styles.title}>{t('Sort and filter')}</Text>
-            <TouchableOpacity style={styles.close} accessibilityLabel={t('Close')} onPress={onClose}>
-              <MaterialIcons name="close" size={24} color="#1b0d15" />
+            <TouchableOpacity style={styles.close} hitSlop={6} accessibilityLabel={t('Close')} onPress={onClose}>
+              <MaterialIcons name="close" size={20} color="#1b0d15" />
             </TouchableOpacity>
           </View>
           <ScrollView style={{ flexShrink: 1 }}>
@@ -51,8 +52,8 @@ export function FilterSheet({ visible, filters, count, onChange, onClose }: Prop
             <View style={styles.choices}>
               {PRICES.map(p => choice(p.label, filters.price === p.id, () => onChange({ ...filters, price: p.id })))}
             </View>
-            <Text style={styles.label}>{t('Availability')}</Text>
-            <View style={styles.choices}>
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>{t('Availability')}</Text>
               {choice('In stock only', filters.inStock, () => onChange({ ...filters, inStock: !filters.inStock }))}
             </View>
           </ScrollView>
@@ -77,19 +78,21 @@ export function FilterSheet({ visible, filters, count, onChange, onClose }: Prop
 const styles = StyleSheet.create({
   cover: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   outside: { flex: 1 },
-  sheet: { maxHeight: '85%', backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 12 },
+  sheet: { maxHeight: '85%', backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 16, paddingTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 18, fontWeight: '800', color: '#1b0d15' },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  label: { fontSize: 14, fontWeight: '700', color: '#6b6b6b', marginTop: 12, marginBottom: 10 },
+  title: { fontSize: 15, fontWeight: '800', color: '#1b0d15' },
+  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
+  label: { fontSize: 12, fontWeight: '700', color: '#6b6b6b', marginTop: 6, marginBottom: 6 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: '#e5e5e5' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  rowLabel: { fontSize: 12, fontWeight: '700', color: '#6b6b6b' },
+  choice: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 16, borderWidth: 1, borderColor: '#e5e5e5' },
   choiceActive: { backgroundColor: '#d60407', borderColor: '#d60407' },
-  choiceText: { fontSize: 14, fontWeight: '600', color: '#1b0d15' },
+  choiceText: { fontSize: 12, fontWeight: '600', color: '#1b0d15' },
   choiceTextActive: { color: '#fff' },
-  footer: { flexDirection: 'row', gap: 12, marginTop: 20 },
-  clear: { height: 50, paddingHorizontal: 24, borderRadius: 25, borderWidth: 1, borderColor: '#d60407', alignItems: 'center', justifyContent: 'center' },
-  clearText: { color: '#d60407', fontWeight: '700', fontSize: 15 },
-  show: { flex: 1, height: 50, borderRadius: 25, backgroundColor: '#d60407', alignItems: 'center', justifyContent: 'center' },
-  showText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  footer: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  clear: { minHeight: 40, paddingHorizontal: 18, borderRadius: 20, borderWidth: 1, borderColor: '#d60407', alignItems: 'center', justifyContent: 'center' },
+  clearText: { color: '#d60407', fontWeight: '700', fontSize: 13 },
+  show: { flex: 1, minHeight: 40, borderRadius: 20, backgroundColor: '#d60407', alignItems: 'center', justifyContent: 'center' },
+  showText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 });

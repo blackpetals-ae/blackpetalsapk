@@ -75,7 +75,7 @@ export const ARABIC: Record<string, string> = {
   'AED 200 to 400': 'من 200 إلى 400 درهم',
   'AED 400 to 600': 'من 400 إلى 600 درهم',
   'AED 600 to 1000': 'من 600 إلى 1000 درهم',
-  'AED 1000 and above': '1000 درهم فأكثر',
+  'AED 1000+': '1000 درهم فأكثر',
   Availability: 'التوفر',
   'In stock only': 'المتوفر فقط',
   Clear: 'مسح',
