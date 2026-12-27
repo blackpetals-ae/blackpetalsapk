@@ -1,13 +1,21 @@
-# Builds the file to upload to Google Play. Only runs when started by hand
-# (Actions > Build for Google Play > Run workflow). It uploads nothing to Google.
-name: Build for Google Play
+# Builds an Android app file. Only runs when started by hand
+# (Actions > Build the Android app > Run workflow). It uploads nothing to Google.
+name: Build the Android app
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: preview = APK to install on test phones, production = file for Google Play
+        type: choice
+        options: [preview, production]
+        default: preview
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PROFILE: ${{ inputs.profile }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,9 +32,8 @@ jobs:
       - run: npm ci
 
       # Without these the app closes at start, or nobody can sign in.
-      - name: Check the production settings exist in Expo
-        run: |
-          eas env:exec production 'node scripts/check-env.js' --non-interactive
+      - name: Check the app's settings exist in Expo
+        run: eas env:exec "$PROFILE" 'node scripts/check-env.js' --non-interactive
 
       - name: Start the build
-        run: eas build --platform android --profile production --non-interactive --no-wait
+        run: eas build --platform android --profile "$PROFILE" --non-interactive --no-wait
