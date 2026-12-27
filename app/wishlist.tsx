@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Image, StatusBar, StyleSheet, Text, Toucha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { CartIcon } from '../components/cart-icon';
 import { Price, SaleBadge } from '../components/price';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useCart } from '../lib/cart';
@@ -17,7 +18,7 @@ export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
   const { ids, ready, toggle } = useWishlist();
-  const { addItem } = useCart();
+  const { addItem, itemCount } = useCart();
   const { refreshCount } = useAppConfig();
   const refreshControl = usePullToRefresh();
   const [products, setProducts] = useState<ShopifyProduct[] | null>(null);
@@ -71,7 +72,6 @@ export default function WishlistScreen() {
       addOns: [],
       quantity: 1,
     });
-    router.push('/cart');
   };
 
   return (
@@ -86,7 +86,13 @@ export default function WishlistScreen() {
           <MaterialIcons name="arrow-back-ios" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>{t('Wishlist')}</Text>
-        <View style={styles.back} />
+        <TouchableOpacity
+          style={styles.cart}
+          accessibilityLabel={itemCount ? `${t('My Cart')}, ${itemCount}` : t('My Cart')}
+          onPress={() => router.push('/cart')}
+        >
+          <CartIcon size={24} color={colors.text} />
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -138,6 +144,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
   back: { width: 40, height: 40, justifyContent: 'center' },
+  cart: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.border },
   image: { width: 72, height: 72, borderRadius: 12, backgroundColor: colors.border },

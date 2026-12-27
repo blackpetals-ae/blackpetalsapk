@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { CartIcon } from '../components/cart-icon';
 import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
 import { ProductCard } from '../components/product-card';
@@ -167,7 +168,7 @@ export default function CategoryScreen() {
     router.back();
   };
 
-  const { addItem } = useCart();
+  const { addItem, itemCount } = useCart();
 
   // Quick add from the grid: no size or add-ons chosen, so the cart line is
   // exactly the Shopify price.
@@ -183,7 +184,6 @@ export default function CategoryScreen() {
       addOns: [],
       quantity: 1,
     });
-    router.push('/cart');
   };
 
   const navigateToProduct = (product: ShopifyProduct) => {
@@ -221,6 +221,13 @@ export default function CategoryScreen() {
               onPress={toggleSearch}
             >
               <MaterialIcons name="search" size={moderateScale(24)} color={colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              accessibilityLabel={itemCount ? `${t('My Cart')}, ${itemCount}` : t('My Cart')}
+              onPress={() => router.push('/cart')}
+            >
+              <CartIcon size={moderateScale(24)} color={colors.text} />
             </TouchableOpacity>
           </View>
         </View>
@@ -432,7 +439,6 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: moderateScale(48),
     justifyContent: 'flex-end',
   },
   headerIconButton: {
