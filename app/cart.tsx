@@ -17,10 +17,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
+import { Price } from '../components/price';
 import { useCart } from '../lib/cart';
 import { useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
-import { createShopifyCart, getDeliveryFee } from '../lib/account';
+import { NO_DISCOUNT, createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
@@ -94,33 +95,31 @@ export default function CartScreen() {
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
-  // Discount amount comes from Shopify itself (it knows the real code rules).
-  const [discount, setDiscount] = useState(0);
+  // Automatic discounts and codes, worked out by Shopify itself (it knows the real rules).
+  const [{ discount, discountNames }, setDiscount] = useState(NO_DISCOUNT);
 
   // Re-ask Shopify whenever the cart or code changes.
   useEffect(() => {
-    if (!discountCode || allItems.length === 0) {
-      setDiscount(0);
+    if (allItems.length === 0) {
+      setDiscount(NO_DISCOUNT);
       return;
     }
     let mounted = true;
-    createShopifyCart({ items: allItems, discountCodes: [discountCode] })
+    createShopifyCart({ items: allItems, discountCodes: discountCode ? [discountCode] : [] })
       .then(c => {
         if (!mounted) return;
-        const applicable = c.codes.some(x => x.applicable);
-        if (!applicable) {
+        if (discountCode && !c.codes.some(x => x.applicable)) {
           setDiscountCode('');
           setCouponError('That code is not valid for this cart.');
           return;
         }
-        setDiscount(Math.max(0, subtotal - c.total));
+        setDiscount(c);
       })
-      .catch(() => {});
+      .catch(() => mounted && setDiscount(NO_DISCOUNT));
     return () => {
       mounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discountCode, allItems, refreshCount]);
+  }, [discountCode, setDiscountCode, allItems, refreshCount]);
 
   // Null until Shopify answers, or when it can't say.
   const [deliveryFee, setDeliveryFee] = useState<number | null>(null);
@@ -166,10 +165,7 @@ export default function CartScreen() {
 
 
 
-  const removeCoupon = () => {
-    setDiscountCode('');
-    setDiscount(0);
-  };
+  const removeCoupon = () => setDiscountCode('');
 
   // The page's layout from the App Studio. A code that is already applied stays visible, so it can be removed.
   const sections = useAppConfig().config.pages.cart.map(s =>
@@ -278,7 +274,7 @@ export default function CartScreen() {
                         />
                         <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
                         <View style={styles.addOnFooter}>
-                          <Text style={styles.addOnPrice}>{formatPrice(addon.price, addon.currency)}</Text>
+                          <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={styles.addOnPrice} />
                           <TouchableOpacity
                             style={styles.addOnButton}
                             onPress={() =>
@@ -345,9 +341,9 @@ export default function CartScreen() {
                     <Text style={styles.priceLabel}>{t('Subtotal')}</Text>
                     <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
                   </View>
-                  {discountCode && discount > 0 && (
+                  {discount > 0 && (
                     <View style={styles.priceRow}>
-                      <Text style={styles.priceLabel}>{t('Discount')} ({discountCode})</Text>
+                      <Text style={styles.priceLabel}>{t('Discount')}{discountNames.length > 0 && ` (${discountNames.join(', ')})`}</Text>
                       <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
                     </View>
                   )}

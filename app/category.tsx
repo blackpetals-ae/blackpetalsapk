@@ -19,11 +19,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
+import { Price } from '../components/price';
 import {
   getAllProducts,
   getCategoryTabs,
   getProductsByCollection,
-  formatPrice,
   type ShopifyProduct,
 } from '../lib/shopify';
 import { useWishlist } from '../lib/wishlist';
@@ -350,7 +350,13 @@ export default function CategoryScreen() {
                 {/* Product Info */}
                 <View style={{ paddingRight: addLook.px(moderateScale(40)) + moderateScale(10) }}>
                   <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
-                  <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
+                  <Price
+                    variantId={product.variantId}
+                    price={product.price}
+                    currency={product.currency}
+                    style={styles.productPrice}
+                    oldColor="rgba(255, 255, 255, 0.8)"
+                  />
                 </View>
               </LinearGradient>
             </ImageBackground>

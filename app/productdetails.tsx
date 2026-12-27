@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
+import { Price, PriceText } from '../components/price';
 import { showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
 import { useAddOns } from '../lib/addons';
@@ -32,6 +33,7 @@ import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { formatPrice, getProductDetails, type ProductMedia, type ShopifyProduct } from '../lib/shopify';
+import { useSalePrice } from '../lib/sales';
 import { useWishlist } from '../lib/wishlist';
 
 const { width, height } = Dimensions.get('window');
@@ -205,6 +207,12 @@ export default function ProductDetailsScreen() {
   // Calculate total price
   const addOnsTotal = chosenAddOns.reduce((total, a) => total + a.price, 0);
   const totalPrice = product.price + addOnsTotal;
+  // And after the shop's automatic discounts
+  const salePrice = useSalePrice([product.variantId, ...chosenAddOns.map(a => a.variantId)]);
+  const totalNow = chosenAddOns.reduce(
+    (total, a) => total + salePrice(a.variantId, a.price),
+    salePrice(product.variantId, product.price),
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -330,9 +338,11 @@ export default function ProductDetailsScreen() {
                     )}
                   </View>
                   <View style={styles.priceContainer}>
-                    <Text style={styles.priceText}>
-                      {hasPrice ? formatPrice(totalPrice, product.currency) : t('Price unavailable')}
-                    </Text>
+                    {hasPrice ? (
+                      <PriceText price={totalPrice} now={totalNow} currency={product.currency} style={styles.priceText} stacked />
+                    ) : (
+                      <Text style={styles.priceText}>{t('Price unavailable')}</Text>
+                    )}
                     {/* The label is only a promise the shop keeps, so a real fee is always shown as such. */}
                     {deliveryFee !== null && !!settings.shippingLabel && (
                       <Text style={styles.shippingText}>
@@ -379,7 +389,7 @@ export default function ProductDetailsScreen() {
                           <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
                         </View>
                         <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
-                        <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, addOn.currency)}</Text>
+                        <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={styles.addOnPrice} prefix="+" />
                         <TouchableOpacity
                           style={styles.addOnButton}
                           onPress={() => toggleAddOn(addOn.id)}
@@ -590,6 +600,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   priceText: {
+    textAlign: 'right',
     fontSize: moderateScale(28),
     fontWeight: '800',
     color: colors.primary,
@@ -709,6 +720,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   addOnPrice: {
+    textAlign: 'center',
     fontSize: moderateScale(12),
     fontWeight: '800',
     color: colors.primary,
