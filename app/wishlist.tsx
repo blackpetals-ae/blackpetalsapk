@@ -3,10 +3,11 @@ import { ActivityIndicator, FlatList, Image, StatusBar, StyleSheet, Text, Toucha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Price } from '../components/price';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useCart } from '../lib/cart';
 import { useLanguage } from '../lib/language';
-import { formatPrice, getProductsByIds, type ShopifyProduct } from '../lib/shopify';
+import { getProductsByIds, type ShopifyProduct } from '../lib/shopify';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { useWishlist } from '../lib/wishlist';
 
@@ -115,7 +116,7 @@ export default function WishlistScreen() {
             <Image source={{ uri: p.image }} style={styles.image} />
             <View style={{ flex: 1 }}>
               <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
-              <Text style={styles.price}>{formatPrice(p.price, p.currency)}</Text>
+              <Price variantId={p.variantId} price={p.price} currency={p.currency} style={styles.price} />
             </View>
             <TouchableOpacity style={styles.action} accessibilityLabel={t('Remove')} onPress={() => toggle(p.id)}>
               <MaterialIcons name="favorite" size={24} color={colors.primary} />

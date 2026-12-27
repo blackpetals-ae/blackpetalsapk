@@ -261,9 +261,16 @@ export type ShopifyCart = {
   total: number;
   currency: string;
   codes: { code: string; applicable: boolean }[];
+  /** Everything Shopify takes off: automatic discounts and codes. */
+  discount: number;
+  /** Names of those discounts, for the customer. */
+  discountNames: string[];
   /** Cheapest delivery to the address. Null when Shopify offered none (or no address was given). */
   deliveryFee: number | null;
 };
+
+/** Until Shopify answers, or when it can't. */
+export const NO_DISCOUNT: Pick<ShopifyCart, 'discount' | 'discountNames'> = { discount: 0, discountNames: [] };
 
 type Attribute = { key: string; value: string };
 
@@ -307,6 +314,14 @@ function cheapestDelivery(cart: any): number | null {
     .map((o: any) => parseFloat(o.estimatedCost.amount));
   return costs.length ? Math.min(...costs) : null;
 }
+
+const DISCOUNT_FIELDS = `
+  discountAllocations {
+    ... on CartAutomaticDiscountAllocation { title }
+    ... on CartCustomDiscountAllocation { title }
+    ... on CartCodeDiscountAllocation { code }
+  }
+`;
 
 export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCart> {
   const a = input.address;
@@ -353,6 +368,8 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
           checkoutUrl
           cost { subtotalAmount { amount } totalAmount { amount currencyCode } }
           discountCodes { code applicable }
+          ${DISCOUNT_FIELDS}
+          lines(first: 250) { nodes { cost { subtotalAmount { amount } } ${DISCOUNT_FIELDS} } }
           deliveryGroups(first: 3) {
             edges { node { deliveryOptions { title deliveryMethodType estimatedCost { amount } } } }
           }
@@ -372,12 +389,17 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
   );
   throwUserErrors(data.cartCreate.userErrors);
   const c = data.cartCreate.cart;
+  const total = parseFloat(c.cost.totalAmount.amount);
+  const beforeDiscounts = c.lines.nodes.reduce((sum: number, l: any) => sum + parseFloat(l.cost.subtotalAmount.amount), 0);
+  const discounts = [c, ...c.lines.nodes].flatMap((x: any) => x.discountAllocations);
   return {
     checkoutUrl: c.checkoutUrl,
     subtotal: parseFloat(c.cost.subtotalAmount.amount),
-    total: parseFloat(c.cost.totalAmount.amount),
+    total,
     currency: c.cost.totalAmount.currencyCode,
     codes: c.discountCodes ?? [],
+    discount: Math.max(0, Math.round((beforeDiscounts - total) * 100) / 100),
+    discountNames: [...new Set<string>(discounts.map((d: any) => d.title ?? d.code).filter(Boolean))],
     deliveryFee: cheapestDelivery(c),
   };
 }
