@@ -43,7 +43,6 @@ export default function RootLayout() {
         <Stack.Screen name="signup" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="category" options={{ headerShown: false }} />
-        <Stack.Screen name="shopoccasion" options={{ headerShown: false }} />
         <Stack.Screen name="collections" options={{ headerShown: false }} />
         <Stack.Screen name="page" options={{ headerShown: false }} />
         <Stack.Screen name="productdetails" options={{ headerShown: false }} />
@@ -55,7 +54,6 @@ export default function RootLayout() {
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="updatelog" options={{ headerShown: false }} />
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack>
       <UpdateGate />
       <StatusBar style="auto" />

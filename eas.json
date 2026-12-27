@@ -22,10 +22,15 @@
       "android": {
         "buildType": "app-bundle"
       },
+      "environment": "production",
       "channel": "production"
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "android": {
+        "track": "internal"
+      }
+    }
   }
 }

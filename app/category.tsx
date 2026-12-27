@@ -166,8 +166,6 @@ export default function CategoryScreen() {
         name: product.name,
         price: product.price.toString(),
         currency: product.currency,
-        rating: '4.8',
-        reviews: '0',
         description: product.description,
         image: product.image,
         variantId: product.variantId,

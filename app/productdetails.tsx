@@ -69,7 +69,7 @@ export default function ProductDetailsScreen() {
     name: current?.name ?? (params.name as string) ?? '',
     price: current?.price ?? (params.price !== undefined ? Number(params.price) : NaN),
     currency: current?.currency ?? ((params.currency as string) || 'AED'),
-    rating: params.rating ? Number(params.rating) : 4.8,
+    rating: params.rating ? Number(params.rating) : 0,
     reviews: params.reviews ? Number(params.reviews) : 0,
     description: (params.description as string) || '',
     image: (params.image as string) || '',
@@ -264,7 +264,7 @@ export default function ProductDetailsScreen() {
                 <View style={styles.headerRow}>
                   <View style={styles.titleContainer}>
                     <Text style={styles.productName}>{product.name}</Text>
-                    {settings.showRating && (
+                    {settings.showRating && product.reviews > 0 && (
                       <View style={styles.ratingRow}>
                         <MaterialIcons name="star" size={moderateScale(16)} color={colors.primary} />
                         <Text style={styles.ratingText}>{product.rating}</Text>
