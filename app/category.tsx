@@ -71,7 +71,7 @@ export default function CategoryScreen() {
   // When opened from a collection card we get its handle + title. The home screen's
   // search box gives `q`, and its filter button gives `filter`.
   const { handle, name, q, filter } = useLocalSearchParams<{ handle?: string; name?: string; q?: string; filter?: string }>();
-  const { t, toggleLanguage } = useLanguage();
+  const { t } = useLanguage();
   const [showSearch, setShowSearch] = useState(!!q);
   const [searchText, setSearchText] = useState(q ?? '');
   const [showFilters, setShowFilters] = useState(!!filter);
@@ -200,13 +200,6 @@ export default function CategoryScreen() {
               onPress={toggleSearch}
             >
               <MaterialIcons name="search" size={moderateScale(24)} color={colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.headerIconButton}
-              accessibilityLabel={t('Change language')}
-              onPress={toggleLanguage}
-            >
-              <MaterialIcons name="language" size={moderateScale(24)} color={colors.text} />
             </TouchableOpacity>
           </View>
         </View>
@@ -465,7 +458,7 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: moderateScale(96),
+    width: moderateScale(48),
     justifyContent: 'flex-end',
   },
   headerIconButton: {

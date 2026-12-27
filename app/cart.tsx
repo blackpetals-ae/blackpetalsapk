@@ -19,7 +19,7 @@ import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
 import { Price } from '../components/price';
 import { useCart } from '../lib/cart';
-import { useAddOns } from '../lib/addons';
+import { addOnWidth, useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
 import { NO_DISCOUNT, createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
@@ -269,14 +269,16 @@ export default function CartScreen() {
                       <View key={addon.id} style={styles.addOnCard}>
                         <Image
                           source={{ uri: addon.image }}
-                          style={{ width: '100%', height: moderateScale(80), borderRadius: moderateScale(8) }}
+                          style={styles.addOnImage}
                           resizeMode="cover"
                         />
                         <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
+                        <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={styles.addOnPrice} />
                         <View style={styles.addOnFooter}>
-                          <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={styles.addOnPrice} />
                           <TouchableOpacity
                             style={styles.addOnButton}
+                            hitSlop={10}
+                            accessibilityLabel={t('Add to Cart')}
                             onPress={() =>
                               addItem({
                                 productId: addon.id,
@@ -586,13 +588,14 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
   addOnsContainer: {
-    gap: scale(16),
+    gap: scale(8),
   },
   addOnCard: {
-    width: moderateScale(144),
+    width: addOnWidth(width - scale(16) * 2, scale(8)),
     backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(16),
-    padding: scale(12),
+    borderRadius: moderateScale(14),
+    padding: scale(4),
+    paddingBottom: scale(8),
     borderWidth: 1,
     borderColor: colors.border,
     ...Platform.select({
@@ -616,19 +619,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: verticalScale(12),
   },
+  addOnImage: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: moderateScale(10),
+    marginBottom: verticalScale(6),
+  },
   addOnName: {
-    fontSize: moderateScale(12),
+    fontSize: moderateScale(10.5),
     fontWeight: '700',
     color: colors.text,
-    marginBottom: verticalScale(8),
+    textAlign: 'center',
   },
+  // At the bottom of every card, however many lines the name takes.
   addOnFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    marginTop: 'auto',
+    paddingTop: verticalScale(6),
     alignItems: 'center',
   },
   addOnPrice: {
-    fontSize: moderateScale(12),
+    textAlign: 'center',
+    fontSize: moderateScale(10),
     fontWeight: '700',
     color: colors.primary,
   },
