@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -127,6 +127,7 @@ export default function ProductDetailsScreen() {
   );
   const [fullDescription, setFullDescription] = useState('');
   const [activeSlide, setActiveSlide] = useState(0);
+  const gallery = useRef<FlatList<ProductMedia>>(null);
 
   useEffect(() => {
     if (!product.id) return;
@@ -147,6 +148,8 @@ export default function ProductDetailsScreen() {
   const onGalleryScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     setActiveSlide(Math.round(e.nativeEvent.contentOffset.x / width));
   };
+
+  const showSlide = (index: number) => gallery.current?.scrollToIndex({ index, animated: true });
 
   const toggleAddOn = (addOnId: string) => {
     setSelectedAddOns(prev =>
@@ -209,7 +212,9 @@ export default function ProductDetailsScreen() {
         {/* Hero Image Section */}
         <View style={styles.heroContainer}>
           <FlatList
+            ref={gallery}
             data={media}
+            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
             keyExtractor={(m, i) => `${m.type}-${i}`}
             horizontal
             pagingEnabled
@@ -264,21 +269,43 @@ export default function ProductDetailsScreen() {
             </View>
           </LinearGradient>
 
-          {/* Image Pagination */}
+          {/* On a dark pill, so it stays readable on light photos. */}
           {media.length > 1 && (
-            <View style={styles.pagination} pointerEvents="none">
-              {media.map((_, i) => (
-                <View
-                  key={i}
-                  style={[styles.paginationDot, i === activeSlide && styles.paginationDotActive]}
-                />
-              ))}
+            <View style={styles.counter} pointerEvents="none">
+              <MaterialIcons name="photo-library" size={moderateScale(14)} color="#FFFFFF" />
+              <Text style={styles.counterText}>{`${Math.min(activeSlide + 1, media.length)} / ${media.length}`}</Text>
             </View>
           )}
         </View>
 
         {/* Product Details Card */}
         <View style={styles.detailsCard}>
+          {media.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.thumbnails}
+              contentContainerStyle={styles.thumbnailsContent}
+            >
+              {media.map((m, i) => (
+                <TouchableOpacity
+                  key={`${m.type}-${i}`}
+                  style={[styles.thumbnail, i === activeSlide && styles.thumbnailActive]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(m.type === 'video' ? 'Video {n}' : 'Photo {n}', { n: i + 1 })}
+                  accessibilityState={{ selected: i === activeSlide }}
+                  onPress={() => showSlide(i)}
+                >
+                  <Image source={{ uri: m.type === 'video' ? m.poster : m.url }} style={styles.thumbnailImage} />
+                  {m.type === 'video' && (
+                    <View style={styles.thumbnailPlay}>
+                      <MaterialIcons name="play-arrow" size={moderateScale(24)} color="#FFFFFF" />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
           <PageSections
             sections={sections}
             gutter={scale(24)}
@@ -448,23 +475,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.3)',
   },
-  pagination: {
+  counter: {
     position: 'absolute',
-    bottom: verticalScale(48),
-    left: 0,
-    right: 0,
+    bottom: verticalScale(40) + moderateScale(12),
+    right: scale(16),
     flexDirection: 'row',
-    justifyContent: 'center',
+    alignItems: 'center',
     gap: scale(6),
+    paddingHorizontal: scale(10),
+    paddingVertical: verticalScale(5),
+    borderRadius: moderateScale(14),
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
-  paginationDot: {
-    width: moderateScale(6),
-    height: moderateScale(6),
-    borderRadius: moderateScale(3),
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  counterText: {
+    color: '#FFFFFF',
+    fontSize: moderateScale(12),
+    fontWeight: '600',
   },
-  paginationDotActive: {
-    backgroundColor: '#FFFFFF',
+  // Runs to both edges of the card, so a cut-off picture shows there is more to scroll.
+  thumbnails: {
+    marginHorizontal: -scale(24),
+    marginBottom: verticalScale(20),
+  },
+  thumbnailsContent: {
+    paddingHorizontal: scale(24),
+    gap: scale(8),
+  },
+  thumbnail: {
+    width: moderateScale(60),
+    height: moderateScale(60),
+    borderRadius: moderateScale(12),
+    borderWidth: 2,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  thumbnailActive: {
+    borderColor: colors.primary,
+  },
+  thumbnailImage: {
+    width: '100%',
+    height: '100%',
+  },
+  thumbnailPlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
   },
   detailsCard: {
     marginTop: -verticalScale(40),
