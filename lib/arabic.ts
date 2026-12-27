@@ -59,7 +59,6 @@ export const ARABIC: Record<string, string> = {
   "We didn't hear anything. Tap the microphone and try again.": 'لم نسمع شيئًا. اضغط على الميكروفون وحاول مرة أخرى.',
   'Voice search needs an internet connection.': 'يحتاج البحث الصوتي إلى اتصال بالإنترنت.',
   'Voice search is not working right now. Please type instead.': 'البحث الصوتي لا يعمل الآن. يرجى الكتابة بدلًا من ذلك.',
-  'Change language': 'تغيير اللغة',
   Filter: 'تصفية',
   'Sort and filter': 'الترتيب والتصفية',
   'Sort by': 'الترتيب حسب',

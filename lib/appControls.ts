@@ -75,6 +75,13 @@ export type AppControls = {
   };
   updates: { minVersion: string; message: string; iosUrl: string; androidUrl: string };
   buttons: ButtonLooks;
+  /** The top of the home page. */
+  homeTop: {
+    /** Color of the shop name; empty means the app's red. */
+    titleColor: string;
+    /** On a standard phone; scales with the screen like everything else. */
+    searchHeight: number;
+  };
 };
 
 const screen = (value: string): AppLink => ({ type: 'screen', value });
@@ -198,6 +205,7 @@ export const DEFAULT_CONTROLS: AppControls = {
     androidUrl: '',
   },
   buttons: parseButtons(null),
+  homeTop: { titleColor: '', searchHeight: 56 },
 };
 
 // The Studio saves every setting at once, including ones nobody touched. These two of
@@ -224,6 +232,7 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
   const product = obj(saved.product);
   const support = obj(saved.support);
   const updates = obj(saved.updates);
+  const homeTop = obj(saved.homeTop);
 
   const overrides = collections.nameOverrides;
   const columns = obj(collections.columns);
@@ -316,5 +325,9 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
       androidUrl: https(updates.androidUrl),
     },
     buttons: parseButtons(saved.buttons),
+    homeTop: {
+      titleColor: color(homeTop.titleColor, d.homeTop.titleColor),
+      searchHeight: int(homeTop.searchHeight, d.homeTop.searchHeight, 40, 72),
+    },
   };
 }

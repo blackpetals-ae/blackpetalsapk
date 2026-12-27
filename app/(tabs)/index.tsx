@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   StatusBar,
   Animated,
+  Image,
   Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
@@ -88,7 +89,7 @@ export default function HomeScreen() {
     },
   ];
 
-  const { language, t, toggleLanguage } = useLanguage();
+  const { language, t } = useLanguage();
   const { hasNew } = useNotices();
   const { customer, signOut } = useAuth();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -110,6 +111,10 @@ export default function HomeScreen() {
     },
     onProblem: setSearchHint,
   });
+
+  const callUrl = supportUrls(config.support).phone;
+  const searchHeight = verticalScale(config.homeTop.searchHeight);
+  const micSize = Math.min(moderateScale(36), searchHeight - moderateScale(8));
 
   const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 
@@ -178,7 +183,7 @@ export default function HomeScreen() {
               <MaterialIcons name="menu" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
             </TouchableOpacity>
             <View style={styles.brandContainer}>
-              <Text style={styles.brandName} numberOfLines={2}>{config.brand.appName}</Text>
+              <Text style={[styles.brandName, { color: config.homeTop.titleColor || colors.primary }]} numberOfLines={2}>{config.brand.appName}</Text>
               {!!config.brand.headerLocation && (
                 <View style={styles.locationContainer}>
                   <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
@@ -188,22 +193,6 @@ export default function HomeScreen() {
             </View>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity
-              style={[
-                styles.langButton,
-                {
-                  borderRadius: headerLook.radius(moderateScale(20)),
-                  paddingHorizontal: headerLook.px(scale(12)),
-                  paddingVertical: headerLook.px(verticalScale(6)),
-                },
-              ]}
-              hitSlop={{ top: 8, bottom: 8 }}
-              accessibilityLabel={language === 'en' ? 'التبديل إلى العربية' : 'Switch to English'}
-              onPress={toggleLanguage}
-            >
-              <Text style={[styles.langText, { fontSize: headerLook.px(moderateScale(12)), color: headerLook.fill }]}>{language}</Text>
-              <MaterialIcons name="translate" size={headerLook.px(moderateScale(16))} color={headerLook.fill} />
-            </TouchableOpacity>
             <TouchableOpacity
               style={headerButton} hitSlop={headerLook.touch(moderateScale(40))}
               accessibilityLabel={t('Notifications')}
@@ -215,6 +204,11 @@ export default function HomeScreen() {
             <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('My Cart')} onPress={() => router.push('/cart')}>
               <MaterialIcons name="shopping-cart" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
             </TouchableOpacity>
+            {!!callUrl && (
+              <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('Call us')} onPress={() => openUrl(callUrl)}>
+                <MaterialIcons name="call" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -231,7 +225,7 @@ export default function HomeScreen() {
       >
         {/* Search Bar */}
         <View style={styles.searchContainer}>
-          <View style={styles.searchInputContainer}>
+          <View style={[styles.searchInputContainer, { height: searchHeight, borderRadius: searchHeight / 2 }]}>
             <TouchableOpacity style={styles.searchIcon} hitSlop={10} accessibilityLabel={t('Search')} onPress={() => search(searchText)}>
               <MaterialIcons name="search" size={moderateScale(24)} color={colors.primary} />
             </TouchableOpacity>
@@ -249,7 +243,7 @@ export default function HomeScreen() {
               onSubmitEditing={() => search(searchText)}
             />
             <TouchableOpacity
-              style={[styles.micButton, voice.listening && styles.micButtonActive]}
+              style={[styles.micButton, { width: micSize, height: micSize, borderRadius: micSize / 2 }, voice.listening && styles.micButtonActive]}
               hitSlop={8}
               accessibilityLabel={t(voice.listening ? 'Stop listening' : 'Search by voice')}
               onPress={() => {
@@ -382,7 +376,7 @@ export default function HomeScreen() {
             {/* Drawer Header */}
             <View style={styles.drawerHeader}>
               <View style={styles.drawerLogoContainer}>
-                <MaterialIcons name="local-florist" size={moderateScale(32)} color="#FFFFFF" />
+                <Image source={require('../../assets/images/logo.png')} style={styles.drawerLogo} resizeMode="contain" />
               </View>
               <Text style={styles.drawerBrandName}>{config.brand.appName}</Text>
               {!!config.brand.drawerTagline && <Text style={styles.drawerTagline}>{t(config.brand.drawerTagline)}</Text>}
@@ -483,7 +477,6 @@ const styles = StyleSheet.create({
     fontSize: moderateScale(15),
     lineHeight: moderateScale(18),
     fontWeight: '800',
-    color: '#d60407',
   },
   locationContainer: {
     flexDirection: 'row',
@@ -501,27 +494,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: scale(8),
-  },
-  langButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    gap: scale(4),
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  langText: {
-    fontWeight: '700',
-    textTransform: 'uppercase',
   },
   notificationDot: {
     position: 'absolute',
@@ -548,9 +520,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: verticalScale(56),
     backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(28),
     paddingHorizontal: scale(16),
     ...Platform.select({
       ios: {
@@ -570,13 +540,12 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     minWidth: 0,
+    // Android's own padding would cut the text in a low search bar.
+    paddingVertical: 0,
     fontSize: moderateScale(16),
     color: '#1c0d15',
   },
   micButton: {
-    width: moderateScale(36),
-    height: moderateScale(36),
-    borderRadius: moderateScale(18),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -707,13 +676,17 @@ const styles = StyleSheet.create({
     paddingTop: verticalScale(16),
   },
   drawerLogoContainer: {
-    width: moderateScale(56),
-    height: moderateScale(56),
-    borderRadius: moderateScale(28),
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    // The logo is black, so it needs white behind it.
+    backgroundColor: '#FFFFFF',
+    borderRadius: moderateScale(16),
+    paddingHorizontal: moderateScale(14),
+    paddingVertical: moderateScale(10),
     marginBottom: verticalScale(12),
+  },
+  drawerLogo: {
+    width: moderateScale(132),
+    height: moderateScale(64),
   },
   drawerBrandName: {
     fontSize: moderateScale(24),

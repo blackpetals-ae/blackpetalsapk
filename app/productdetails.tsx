@@ -26,7 +26,7 @@ import { PageSections } from '../components/page-sections';
 import { Price, PriceText } from '../components/price';
 import { showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
-import { useAddOns } from '../lib/addons';
+import { addOnWidth, useAddOns } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
@@ -389,7 +389,7 @@ export default function ProductDetailsScreen() {
                           <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
                         </View>
                         <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
-                        <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={styles.addOnPrice} prefix="+" />
+                        <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={styles.addOnPrice} />
                         <TouchableOpacity
                           style={styles.addOnButton}
                           onPress={() => toggleAddOn(addOn.id)}
@@ -675,14 +675,14 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   addOnsContainer: {
-    gap: scale(16),
-    paddingRight: scale(24),
+    gap: scale(8),
   },
   addOnCard: {
-    width: scale(140),
+    width: addOnWidth(width - scale(24) * 2, scale(8)),
     backgroundColor: colors.background,
-    borderRadius: moderateScale(16),
-    padding: scale(12),
+    borderRadius: moderateScale(14),
+    padding: scale(4),
+    paddingBottom: scale(8),
     alignItems: 'center',
     borderWidth: 2,
     borderColor: 'transparent',
@@ -691,11 +691,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(214, 4, 7, 0.2)',
   },
   addOnImageContainer: {
-    width: moderateScale(64),
-    height: moderateScale(64),
-    borderRadius: moderateScale(12),
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: moderateScale(10),
     backgroundColor: '#FFFFFF',
-    marginBottom: verticalScale(8),
+    marginBottom: verticalScale(6),
     overflow: 'hidden',
     ...Platform.select({
       ios: {
@@ -714,19 +714,21 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   addOnName: {
-    fontSize: moderateScale(12),
+    fontSize: moderateScale(10.5),
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   addOnPrice: {
     textAlign: 'center',
-    fontSize: moderateScale(12),
+    fontSize: moderateScale(10),
     fontWeight: '800',
     color: colors.primary,
   },
+  // At the bottom of every card, however many lines the name takes.
   addOnButton: {
-    marginTop: verticalScale(8),
+    marginTop: 'auto',
+    paddingTop: verticalScale(6),
   },
   messageInput: {
     backgroundColor: colors.background,

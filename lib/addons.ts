@@ -15,6 +15,12 @@ export type AddOnDef = {
   image: string;
 };
 
+/** Add-ons side by side before the customer has to scroll. */
+const VISIBLE = 4;
+
+/** The width that shows exactly that many in a row of this width. */
+export const addOnWidth = (row: number, gap: number) => (row - gap * (VISIBLE - 1)) / VISIBLE;
+
 /** One chosen collection and its products. */
 export type AddOnGroup = { handle: string; name: string; items: AddOnDef[] };
 

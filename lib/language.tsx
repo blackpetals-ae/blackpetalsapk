@@ -1,44 +1,29 @@
-// The language the customer chose with the button in the header. Texts are written in
-// English in the screens; lib/arabic.ts has the Arabic for each. A text without one,
-// such as a product name, stays in English.
+// The app is in English: the language button was removed. Screens still get their texts
+// through `t`, and lib/arabic.ts keeps the Arabic for each, so a switch can come back.
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext } from 'react';
 import { ARABIC } from './arabic';
-import { getItem, setItem } from './storage';
 
 export type Language = 'en' | 'ar';
 
 /** Translates a text. `{name}` in it is replaced by the value given for `name`. */
 export type Translate = (text: string, values?: Record<string, string | number>) => string;
 
-type LanguageValue = { language: Language; t: Translate; toggleLanguage: () => void };
+type LanguageValue = { language: Language; t: Translate };
 
-const KEY = 'bp_language';
+const valueFor = (language: Language): LanguageValue => ({
+  language,
+  t: (text, values = {}) =>
+    ((language === 'ar' && ARABIC[text]) || text).replace(/\{(\w+)\}/g, (all, name) => String(values[name] ?? all)),
+});
+
+// Also for phones where Arabic was chosen before: they have no button to change it back.
+const ENGLISH = valueFor('en');
 
 const LanguageContext = createContext<LanguageValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>('en');
-
-  useEffect(() => {
-    getItem(KEY).then(saved => {
-      if (saved === 'ar') setLanguage('ar');
-    });
-  }, []);
-
-  const toggleLanguage = useCallback(() => {
-    const next = language === 'en' ? 'ar' : 'en';
-    setLanguage(next);
-    setItem(KEY, next);
-  }, [language]);
-
-  const value = useMemo(() => {
-    const t: Translate = (text, values = {}) =>
-      ((language === 'ar' && ARABIC[text]) || text).replace(/\{(\w+)\}/g, (all, name) => String(values[name] ?? all));
-    return { language, t, toggleLanguage };
-  }, [language, toggleLanguage]);
-
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return <LanguageContext.Provider value={ENGLISH}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage(): LanguageValue {

@@ -11,19 +11,18 @@ type LookProps = {
   style: StyleProp<TextStyle>;
   /** Colour of the old price. */
   oldColor?: string;
-  prefix?: string;
   /** Puts the old price on its own line. */
   stacked?: boolean;
 };
 
 /** A price, with the old one crossed out next to it when `now` is lower. */
-export function PriceText({ price, now, currency, style, oldColor = '#6b7280', prefix = '', stacked }: LookProps & { price: number; now: number }) {
+export function PriceText({ price, now, currency, style, oldColor = '#6b7280', stacked }: LookProps & { price: number; now: number }) {
   const size = StyleSheet.flatten(style)?.fontSize ?? 14;
   const small = { fontSize: stacked ? size * 0.5 : size * 0.85 };
   const percent = Math.round((1 - now / price) * 100);
   return (
     <Text style={style}>
-      {prefix}{amount(now, currency)}
+      {amount(now, currency)}
       {now < price && (
         <>
           {stacked ? '\n' : ' '}
