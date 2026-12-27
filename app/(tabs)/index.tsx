@@ -21,12 +21,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { CartIcon } from '../../components/cart-icon';
 import { HomeSections } from '../../components/home/HomeSections';
 import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
 import { drawButton, readableOn, tooLightOnWhite } from '../../lib/buttons';
 import { useAuth } from '../../lib/auth';
+import { useCart } from '../../lib/cart';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
 import { openLink, openUrl, supportUrls, titleOf } from '../../lib/links';
@@ -95,6 +97,8 @@ export default function HomeScreen() {
 
   const { language, t } = useLanguage();
   const { hasNew } = useNotices();
+  const { itemCount } = useCart();
+  const cartLabel = itemCount ? `${t('My Cart')}, ${itemCount}` : t('My Cart');
   const { customer, signOut } = useAuth();
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -195,8 +199,8 @@ export default function HomeScreen() {
               <MaterialIcons name="notifications" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
               {hasNew && <View style={styles.notificationDot} />}
             </TouchableOpacity>
-            <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('My Cart')} onPress={() => router.push('/cart')}>
-              <MaterialIcons name="shopping-cart" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
+            <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={cartLabel} onPress={() => router.push('/cart')}>
+              <CartIcon size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
             </TouchableOpacity>
             {!!callUrl && (
               <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('Call us')} onPress={() => openUrl(callUrl)}>
