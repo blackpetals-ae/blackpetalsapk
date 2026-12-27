@@ -23,14 +23,15 @@ import {
   getAllProducts,
   getCategoryTabs,
   getProductsByCollection,
-  formatPrice,
   type ShopifyProduct,
 } from '../lib/shopify';
 import { useWishlist } from '../lib/wishlist';
 import { useCart } from '../lib/cart';
+import { Price } from '../components/price';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
+import { usePercentOff } from '../lib/sale';
 import { NO_FILTERS, applyFilters, countFilters, searchProducts } from '../lib/search';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
@@ -130,7 +131,7 @@ export default function CategoryScreen() {
   }, [collectionHandle, refreshCount]);
 
   // Tab selection is handled by loading that collection.
-  const filteredProducts = applyFilters(searchProducts(products, searchText), filters);
+  const filteredProducts = applyFilters(searchProducts(products, searchText), filters, usePercentOff());
 
   // Sections added in the App Studio go above and below the products.
   const sections = useAppConfig().config.pages.category;
@@ -350,7 +351,7 @@ export default function CategoryScreen() {
                 {/* Product Info */}
                 <View style={{ paddingRight: addLook.px(moderateScale(40)) + moderateScale(10) }}>
                   <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
-                  <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
+                  <Price amount={product.price} currency={product.currency} style={styles.productPrice} />
                 </View>
               </LinearGradient>
             </ImageBackground>

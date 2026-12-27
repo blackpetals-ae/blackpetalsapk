@@ -17,10 +17,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
+import { Price } from '../components/price';
 import { useCart } from '../lib/cart';
 import { useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
-import { createShopifyCart, getDeliveryFee } from '../lib/account';
+import { createShopifyCart, getDeliveryFee, type Discount } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
@@ -94,28 +95,28 @@ export default function CartScreen() {
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
-  // Discount amount comes from Shopify itself (it knows the real code rules).
-  const [discount, setDiscount] = useState(0);
+  // Discounts come from Shopify itself: the customer's code and the ones it applies automatically.
+  const [discounts, setDiscounts] = useState<Discount[]>([]);
+  const discount = discounts.reduce((sum, d) => sum + d.amount, 0);
 
   // Re-ask Shopify whenever the cart or code changes.
   useEffect(() => {
-    if (!discountCode || allItems.length === 0) {
-      setDiscount(0);
+    if (allItems.length === 0) {
+      setDiscounts([]);
       return;
     }
     let mounted = true;
-    createShopifyCart({ items: allItems, discountCodes: [discountCode] })
+    createShopifyCart({ items: allItems, discountCodes: discountCode ? [discountCode] : [] })
       .then(c => {
         if (!mounted) return;
-        const applicable = c.codes.some(x => x.applicable);
-        if (!applicable) {
+        if (discountCode && !c.codes.some(x => x.applicable)) {
           setDiscountCode('');
           setCouponError('That code is not valid for this cart.');
           return;
         }
-        setDiscount(Math.max(0, subtotal - c.total));
+        setDiscounts(c.discounts);
       })
-      .catch(() => {});
+      .catch(() => mounted && setDiscounts([]));
     return () => {
       mounted = false;
     };
@@ -168,7 +169,6 @@ export default function CartScreen() {
 
   const removeCoupon = () => {
     setDiscountCode('');
-    setDiscount(0);
   };
 
   // The page's layout from the App Studio. A code that is already applied stays visible, so it can be removed.
@@ -278,7 +278,7 @@ export default function CartScreen() {
                         />
                         <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
                         <View style={styles.addOnFooter}>
-                          <Text style={styles.addOnPrice}>{formatPrice(addon.price, addon.currency)}</Text>
+                          <Price amount={addon.price} currency={addon.currency} style={styles.addOnPrice} />
                           <TouchableOpacity
                             style={styles.addOnButton}
                             onPress={() =>
@@ -345,12 +345,12 @@ export default function CartScreen() {
                     <Text style={styles.priceLabel}>{t('Subtotal')}</Text>
                     <Text style={styles.priceValue}>{formatPrice(subtotal, currency)}</Text>
                   </View>
-                  {discountCode && discount > 0 && (
-                    <View style={styles.priceRow}>
-                      <Text style={styles.priceLabel}>{t('Discount')} ({discountCode})</Text>
-                      <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(discount, currency)}</Text>
+                  {discounts.map(d => (
+                    <View key={d.name} style={styles.priceRow}>
+                      <Text style={styles.priceLabel}>{t('Discount')} ({d.name})</Text>
+                      <Text style={[styles.priceValue, styles.discountValue]}>-{formatPrice(d.amount, currency)}</Text>
                     </View>
-                  )}
+                  ))}
                   <View style={styles.priceRow}>
                     <Text style={styles.priceLabel}>{t('Delivery')}</Text>
                     {deliveryFee === 0 ? (
@@ -632,6 +632,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addOnPrice: {
+    flexShrink: 1,
     fontSize: moderateScale(12),
     fontWeight: '700',
     color: colors.primary,

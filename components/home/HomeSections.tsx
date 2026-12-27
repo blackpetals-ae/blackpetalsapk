@@ -18,11 +18,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { cornerOf, fitName, gridOf } from '../../lib/columns';
 import { collectionName, type AppConfig } from '../../lib/appConfig';
+import { Price } from '../price';
 import { useAppConfig } from '../../lib/appConfigContext';
 import { IMAGE_RATIOS, isLive, type AppLink, type CategoryCard, type HomeSection, type SectionStyle, type Slide } from '../../lib/homeLayout';
 import { useLanguage } from '../../lib/language';
 import { openVideo } from '../../lib/links';
-import { formatPrice, getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
+import { getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
 import { CollectionCard } from '../collection-card';
 import { iconName } from './icon-name';
 
@@ -408,7 +409,7 @@ function ProductRow({ section, look, onOpen }: SectionProps & { section: Section
             <Image source={{ uri: product.image }} style={styles.productImage} />
             <View style={styles.productBody}>
               <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
-              <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
+              <Price amount={product.price} currency={product.currency} style={styles.productPrice} />
             </View>
           </TouchableOpacity>
         ))}

@@ -1,5 +1,6 @@
 // Searching, filtering and sorting the product list.
 
+import { salePrice } from './sale';
 import type { ShopifyProduct } from './shopify';
 
 export type Sort = 'featured' | 'low' | 'high' | 'name';
@@ -71,9 +72,17 @@ export function searchProducts(products: ShopifyProduct[], query: string): Shopi
   return byName.length ? byName : find(p => `${p.name} ${p.description}`);
 }
 
-export function applyFilters(products: ShopifyProduct[], { sort, price, inStock }: Filters): ShopifyProduct[] {
+/** Price bands go by what the customer pays, so `percentOff` is the sale running now. */
+export function applyFilters(
+  products: ShopifyProduct[],
+  { sort, price, inStock }: Filters,
+  percentOff: number,
+): ShopifyProduct[] {
   const band = PRICES.find(p => p.id === price) ?? PRICES[0];
-  const out = products.filter(p => p.price >= band.min && p.price < band.max && (!inStock || p.available));
+  const out = products.filter(p => {
+    const pays = salePrice(p.price, percentOff);
+    return pays >= band.min && pays < band.max && (!inStock || p.available);
+  });
   if (sort === 'low') out.sort((a, b) => a.price - b.price);
   if (sort === 'high') out.sort((a, b) => b.price - a.price);
   if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name));

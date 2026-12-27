@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
+import { Price } from '../components/price';
 import { showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
 import { useAddOns } from '../lib/addons';
@@ -330,9 +331,11 @@ export default function ProductDetailsScreen() {
                     )}
                   </View>
                   <View style={styles.priceContainer}>
-                    <Text style={styles.priceText}>
-                      {hasPrice ? formatPrice(totalPrice, product.currency) : t('Price unavailable')}
-                    </Text>
+                    {hasPrice ? (
+                      <Price amount={totalPrice} currency={product.currency} style={styles.priceText} />
+                    ) : (
+                      <Text style={styles.priceText}>{t('Price unavailable')}</Text>
+                    )}
                     {/* The label is only a promise the shop keeps, so a real fee is always shown as such. */}
                     {deliveryFee !== null && !!settings.shippingLabel && (
                       <Text style={styles.shippingText}>
@@ -379,7 +382,7 @@ export default function ProductDetailsScreen() {
                           <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
                         </View>
                         <Text style={styles.addOnName} numberOfLines={2}>{addOn.name}</Text>
-                        <Text style={styles.addOnPrice}>+{formatPrice(addOn.price, addOn.currency)}</Text>
+                        <Price prefix="+" amount={addOn.price} currency={addOn.currency} style={styles.addOnPrice} />
                         <TouchableOpacity
                           style={styles.addOnButton}
                           onPress={() => toggleAddOn(addOn.id)}
@@ -587,12 +590,14 @@ const styles = StyleSheet.create({
     marginLeft: scale(4),
   },
   priceContainer: {
+    maxWidth: '55%',
     alignItems: 'flex-end',
   },
   priceText: {
     fontSize: moderateScale(28),
     fontWeight: '800',
     color: colors.primary,
+    textAlign: 'right',
   },
   shippingText: {
     fontSize: moderateScale(10),

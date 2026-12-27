@@ -9,6 +9,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { CartProvider } from '@/lib/cart';
 import { AuthProvider } from '@/lib/auth';
 import { AppConfigProvider } from '@/lib/appConfigContext';
+import { SaleProvider } from '@/lib/sale';
 import { LanguageProvider } from '@/lib/language';
 import { WishlistProvider } from '@/lib/wishlist';
 import { UpdateGate } from '@/components/update-gate';
@@ -37,6 +38,7 @@ export default function RootLayout() {
   return (
     <LanguageProvider>
     <AppConfigProvider>
+    <SaleProvider>
     <AuthProvider>
     <CartProvider>
     <WishlistProvider>
@@ -68,6 +70,7 @@ export default function RootLayout() {
     </WishlistProvider>
     </CartProvider>
     </AuthProvider>
+    </SaleProvider>
     </AppConfigProvider>
     </LanguageProvider>
   );

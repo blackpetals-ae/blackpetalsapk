@@ -255,12 +255,16 @@ export type CheckoutInput = {
   recipientPhone?: string;
 };
 
+export type Discount = { name: string; amount: number };
+
 export type ShopifyCart = {
   checkoutUrl: string;
   subtotal: number;
   total: number;
   currency: string;
   codes: { code: string; applicable: boolean }[];
+  /** What Shopify takes off the items, by code or automatically. `name` is the code or the discount's title. */
+  discounts: Discount[];
   /** Cheapest delivery to the address. Null when Shopify offered none (or no address was given). */
   deliveryFee: number | null;
 };
@@ -308,6 +312,26 @@ function cheapestDelivery(cart: any): number | null {
   return costs.length ? Math.min(...costs) : null;
 }
 
+const DISCOUNT_FIELDS = `
+  targetType
+  discountedAmount { amount }
+  ... on CartAutomaticDiscountAllocation { title }
+  ... on CartCodeDiscountAllocation { code }
+  ... on CartCustomDiscountAllocation { title }
+`;
+
+// Shopify lists a discount once for each product it applies to: on the cart when it is for
+// the whole order, on the line when it is for that product.
+function discountsOf(cart: any): Discount[] {
+  const totals = new Map<string, number>();
+  for (const d of [...cart.discountAllocations, ...cart.lines.nodes.flatMap((l: any) => l.discountAllocations)]) {
+    if (d.targetType !== 'LINE_ITEM') continue;
+    const name = d.code ?? d.title ?? '';
+    totals.set(name, (totals.get(name) ?? 0) + parseFloat(d.discountedAmount.amount));
+  }
+  return [...totals].map(([name, amount]) => ({ name, amount })).filter(d => d.amount > 0);
+}
+
 export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCart> {
   const a = input.address;
   const attributes = attributeList([
@@ -353,6 +377,8 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
           checkoutUrl
           cost { subtotalAmount { amount } totalAmount { amount currencyCode } }
           discountCodes { code applicable }
+          discountAllocations { ${DISCOUNT_FIELDS} }
+          lines(first: 250) { nodes { discountAllocations { ${DISCOUNT_FIELDS} } } }
           deliveryGroups(first: 3) {
             edges { node { deliveryOptions { title deliveryMethodType estimatedCost { amount } } } }
           }
@@ -378,6 +404,7 @@ export async function createShopifyCart(input: CheckoutInput): Promise<ShopifyCa
     total: parseFloat(c.cost.totalAmount.amount),
     currency: c.cost.totalAmount.currencyCode,
     codes: c.discountCodes ?? [],
+    discounts: discountsOf(c),
     deliveryFee: cheapestDelivery(c),
   };
 }

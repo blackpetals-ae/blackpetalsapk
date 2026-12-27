@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import { useCart } from '../lib/cart';
 import { useAuth } from '../lib/auth';
 import { formatPrice } from '../lib/shopify';
-import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address } from '../lib/account';
+import { createShopifyCart, getDeliveryFee, getOrders, saveAddress, type Address, type Discount } from '../lib/account';
 import type { AppConfig } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useLanguage } from '../lib/language';
@@ -84,6 +84,7 @@ export default function CheckoutScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [itemsTotal, setItemsTotal] = useState(subtotal);
+  const [discounts, setDiscounts] = useState<Discount[]>([]);
   const [fee, setFee] = useState<number | null>(null);
   const [pending, setPending] = useState(() => getPendingPayment(customer?.id));
 
@@ -97,8 +98,16 @@ export default function CheckoutScreen() {
     if (!items.length) return;
     let current = true;
     createShopifyCart({ items, discountCodes: discountCode ? [discountCode] : [] })
-      .then(c => current && setItemsTotal(c.total))
-      .catch(() => current && setItemsTotal(subtotal));
+      .then(c => {
+        if (!current) return;
+        setItemsTotal(c.total);
+        setDiscounts(c.discounts);
+      })
+      .catch(() => {
+        if (!current) return;
+        setItemsTotal(subtotal);
+        setDiscounts([]);
+      });
     return () => {
       current = false;
     };
@@ -396,12 +405,12 @@ export default function CheckoutScreen() {
             <Text style={styles.sumSub}>{t('Subtotal')}</Text>
             <Text style={styles.sumSub}>{formatPrice(subtotal, currency)}</Text>
           </View>
-          {!!discountCode && (
-            <View style={styles.sumRow}>
-              <Text style={styles.sumSub}>{t('Discount')} ({discountCode})</Text>
-              <Text style={[styles.sumSub, { color: '#2D6A4F' }]}>-{formatPrice(Math.max(0, subtotal - itemsTotal), currency)}</Text>
+          {discounts.map(d => (
+            <View key={d.name} style={styles.sumRow}>
+              <Text style={styles.sumSub}>{t('Discount')} ({d.name})</Text>
+              <Text style={[styles.sumSub, { color: '#2D6A4F' }]}>-{formatPrice(d.amount, currency)}</Text>
             </View>
-          )}
+          ))}
           <View style={styles.sumRow}>
             <Text style={styles.sumSub}>{t(pickup ? 'Shop pickup' : 'Delivery')}</Text>
             <Text style={styles.sumSub}>
