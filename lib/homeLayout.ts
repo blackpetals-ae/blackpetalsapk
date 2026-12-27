@@ -60,6 +60,7 @@ export type HomeSection = { id: string; enabled: boolean; style: SectionStyle } 
   | { type: 'countdown'; title: string; endsAt: number; color: string; link: AppLink }
   | { type: 'tiles'; title: string; layout: 'row' | 'grid'; columns: number; items: CategoryCard[] }
   | { type: 'spacer'; height: number; line: boolean }
+  | { type: 'reviews'; title: string; placeId: string }
 );
 
 export const DEFAULT_BANNER_IMAGE =
@@ -244,6 +245,8 @@ export function parseSection(o: Record<string, unknown>, i: number): HomeSection
       };
     case 'spacer':
       return { ...base, type: o.type, height: int(o.height, 24, 8, 120), line: bool(o.line, false) };
+    case 'reviews':
+      return { ...base, type: o.type, title: str(o.title), placeId: str(o.placeId) };
     default:
       // A section type from a newer Studio than this app.
       return null;
