@@ -22,7 +22,7 @@ import { PageSections } from '../components/page-sections';
 import { Price } from '../components/price';
 import { SmallProductCard } from '../components/small-product-card';
 import {
-  getAllProducts,
+  getAllTabProducts,
   getCategoryTabs,
   getProductsByCollection,
   type ShopifyProduct,
@@ -89,7 +89,7 @@ export default function CategoryScreen() {
   // Tabs (All + Shopify collections) are only used when no specific collection was opened.
   const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
   const { config, refreshCount } = useAppConfig();
-  const { categoryTabs, nameOverrides } = config.collections;
+  const { categoryTabs, nameOverrides, allTab } = config.collections;
   const addLook = drawButton(config.buttons.quickAdd);
   const filterLook = drawButton(config.buttons.listFilter);
   const refreshControl = usePullToRefresh();
@@ -115,7 +115,7 @@ export default function CategoryScreen() {
     let mounted = true;
     if (shown.current !== collectionHandle) setLoading(true);
     setError(null);
-    (collectionHandle ? getProductsByCollection(collectionHandle) : getAllProducts())
+    (collectionHandle ? getProductsByCollection(collectionHandle) : getAllTabProducts(allTab))
       .then(data => {
         if (!mounted) return;
         shown.current = collectionHandle;
@@ -130,7 +130,7 @@ export default function CategoryScreen() {
     return () => {
       mounted = false;
     };
-  }, [collectionHandle, refreshCount]);
+  }, [collectionHandle, allTab, refreshCount]);
 
   // Tab selection is handled by loading that collection.
   const salePrice = useSalePrice(usesPrices(filters) ? products.map(p => p.variantId) : []);

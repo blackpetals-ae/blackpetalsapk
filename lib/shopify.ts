@@ -4,6 +4,8 @@
 // build time by Expo). The fallbacks keep the app working even if the env vars
 // aren't picked up for some reason.
 
+import { BALLOONS, orderAllTab, type AllTab, type AllTabSort } from './allTab';
+
 const SHOPIFY_DOMAIN = process.env.EXPO_PUBLIC_SHOPIFY_DOMAIN as string;
 const STOREFRONT_TOKEN = process.env.EXPO_PUBLIC_SHOPIFY_STOREFRONT_TOKEN as string;
 if (!SHOPIFY_DOMAIN || !STOREFRONT_TOKEN) {
@@ -231,13 +233,20 @@ export async function getMenuCollections(menuHandle: string): Promise<ShopifyCol
 }
 
 // Fetches every product in the store (paginated).
-export function getAllProducts(max = 1000): Promise<ShopifyProduct[]> {
-  return cached(`products:${max}`, () => fetchAllProducts(max));
+export function getAllProducts(sort: AllTabSort = 'best', max = 1000): Promise<ShopifyProduct[]> {
+  return cached(`products:${sort}:${max}`, () => fetchAllProducts(sort, max));
 }
-async function fetchAllProducts(max: number): Promise<ShopifyProduct[]> {
+const SHOPIFY_SORT: Record<AllTabSort, string> = {
+  best: 'sortKey: BEST_SELLING',
+  newest: 'sortKey: CREATED_AT, reverse: true',
+  low: 'sortKey: PRICE',
+  high: 'sortKey: PRICE, reverse: true',
+  name: 'sortKey: TITLE',
+};
+async function fetchAllProducts(sort: AllTabSort, max: number): Promise<ShopifyProduct[]> {
   const query = `
     query AllProducts($after: String) {
-      products(first: 250, after: $after) {
+      products(first: 250, after: $after, ${SHOPIFY_SORT[sort]}) {
         pageInfo { hasNextPage endCursor }
         edges { node { ${PRODUCT_FIELDS} } }
       }
@@ -252,6 +261,39 @@ async function fetchAllProducts(max: number): Promise<ShopifyProduct[]> {
     after = data.products.pageInfo.endCursor;
   }
   return out;
+}
+
+/** Ids of every product in a collection, in the collection's own order. Empty when it doesn't exist. */
+function getCollectionProductIds(handle: string): Promise<string[]> {
+  return cached(`collection-ids:${handle}`, async () => {
+    const out: string[] = [];
+    let after: string | null = null;
+    do {
+      const data: any = await shopifyFetch<any>(
+        `query CollectionProductIds($handle: String!, $after: String) {
+          collectionByHandle(handle: $handle) {
+            products(first: 250, after: $after) { pageInfo { hasNextPage endCursor } edges { node { id } } }
+          }
+        }`,
+        { handle, after },
+      );
+      const page = data.collectionByHandle?.products;
+      out.push(...(page?.edges ?? []).map((e: any) => e.node.id));
+      after = page?.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (after);
+    return out;
+  });
+}
+
+/** Every product, in the order chosen for the "All" tab. A collection that fails to load only loses its place. */
+export async function getAllTabProducts({ first, sort, balloonsLast }: AllTab): Promise<ShopifyProduct[]> {
+  const ids = (handle: string) => getCollectionProductIds(handle).catch(() => []);
+  const [products, balloons, ...firstIds] = await Promise.all([
+    getAllProducts(sort),
+    balloonsLast ? ids(BALLOONS) : [],
+    ...first.map(ids),
+  ]);
+  return orderAllTab(products, firstIds.flat(), balloonsLast ? balloons : null);
 }
 
 export function getProductsByCollection(
