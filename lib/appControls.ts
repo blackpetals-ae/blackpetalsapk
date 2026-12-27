@@ -51,7 +51,8 @@ export type AppControls = {
   };
   product: {
     addOnsEnabled: boolean;
-    addOnsCollection: string;
+    /** Collection handles, in the order customers see them. */
+    addOnsCollections: string[];
     addOnsTitle: string;
     cartAddOnsTitle: string;
     showRating: boolean;
@@ -168,7 +169,7 @@ export const DEFAULT_CONTROLS: AppControls = {
   },
   product: {
     addOnsEnabled: true,
-    addOnsCollection: 'balloons',
+    addOnsCollections: ['balloons'],
     addOnsTitle: 'ADD-ONS',
     cartAddOnsTitle: 'Complete Your Bouquet',
     showRating: true,
@@ -199,6 +200,14 @@ const STUDIO_SHIPPING_LABEL = 'FREE SHIPPING';
 
 const groups = (v: unknown, fallback: CollectionGroupDef[]) =>
   list(v, fallback, g => (str(g.title) ? { title: str(g.title), handles: strings(g.handles) } : null));
+
+// Settings published before several collections could be chosen only have `addOnsCollection`.
+const addOnsCollections = (product: Record<string, unknown>, fallback: string[]): string[] => {
+  const several = strings(product.addOnsCollections);
+  if (several.length) return several;
+  const one = str(product.addOnsCollection);
+  return one ? [one] : fallback;
+};
 
 export function parseControls(saved: Record<string, unknown>): AppControls {
   const d = DEFAULT_CONTROLS;
@@ -265,7 +274,7 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
     },
     product: {
       addOnsEnabled: bool(product.addOnsEnabled, d.product.addOnsEnabled),
-      addOnsCollection: text(product.addOnsCollection, d.product.addOnsCollection),
+      addOnsCollections: addOnsCollections(product, d.product.addOnsCollections),
       addOnsTitle: text(product.addOnsTitle, d.product.addOnsTitle),
       cartAddOnsTitle: text(product.cartAddOnsTitle, d.product.cartAddOnsTitle),
       showRating: bool(product.showRating, d.product.showRating),

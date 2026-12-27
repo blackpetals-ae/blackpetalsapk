@@ -15,9 +15,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
 import { useCart } from '../lib/cart';
-import { getAddOns, type AddOnDef } from '../lib/addons';
+import { useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
@@ -84,18 +85,8 @@ export default function CartScreen() {
   const { config, refreshCount } = useAppConfig();
   const { store, product: settings } = config;
   const refreshControl = usePullToRefresh();
-  const { addOnsEnabled, addOnsCollection } = settings;
-  const [balloons, setBalloons] = useState<AddOnDef[]>([]);
-  useEffect(() => {
-    if (!addOnsEnabled) return;
-    let mounted = true;
-    getAddOns(addOnsCollection)
-      .then(list => mounted && setBalloons(list))
-      .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
-    return () => {
-      mounted = false;
-    };
-  }, [addOnsEnabled, addOnsCollection, refreshCount]);
+  const { addOnsEnabled } = settings;
+  const { groups: addOnGroups, group: addOnGroup, pick: pickAddOnGroup } = useAddOns();
   const { token } = useAuth();
   const { discountCode, setDiscountCode, items: allItems } = useCart();
   const [couponInput, setCouponInput] = useState('');
@@ -269,12 +260,14 @@ export default function CartScreen() {
               addOns: cartItems.length > 0 && addOnsEnabled && (
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>{t(settings.cartAddOnsTitle)}</Text>
+                  <AddOnTabs groups={addOnGroups} active={addOnGroup?.handle} onPick={pickAddOnGroup} />
                   <ScrollView
+                    key={addOnGroup?.handle}
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.addOnsContainer}
                   >
-                    {balloons.map(addon => (
+                    {addOnGroup?.items.map(addon => (
                       <View key={addon.id} style={styles.addOnCard}>
                         <Image
                           source={{ uri: addon.image }}

@@ -21,14 +21,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
 import { showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
-import { getAddOns, type AddOnDef } from '../lib/addons';
+import { useAddOns } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useLanguage } from '../lib/language';
-import { titleOf } from '../lib/links';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { formatPrice, getProductDetails, type ProductMedia, type ShopifyProduct } from '../lib/shopify';
 import { useWishlist } from '../lib/wishlist';
@@ -89,22 +89,13 @@ export default function ProductDetailsScreen() {
   const { config, refreshCount } = useAppConfig();
   const settings = config.product;
   const refreshControl = usePullToRefresh(insets.top);
-  const { addOnsEnabled, addOnsCollection } = settings;
-  const [addOns, setAddOns] = useState<AddOnDef[]>([]);
-
-  useEffect(() => {
-    if (!addOnsEnabled) return;
-    let mounted = true;
-    getAddOns(addOnsCollection)
-      .then(list => mounted && setAddOns(list))
-      .catch(err => console.warn('[shopify] add-ons failed:', String(err)));
-    return () => {
-      mounted = false;
-    };
-  }, [addOnsEnabled, addOnsCollection, refreshCount]);
+  const { addOnsEnabled } = settings;
+  const { groups: addOnGroups, group: addOnGroup, pick: pickAddOnGroup } = useAddOns();
 
   const sections = useAppConfig().config.pages.product;
 
+  // An add-on can be in more than one collection; it is still one add-on.
+  const addOns = [...new Map(addOnGroups.flatMap(g => g.items).map(a => [a.id, a])).values()];
   // Settings can arrive after a choice was made, so only what is still on offer counts.
   const chosenAddOns = addOnsEnabled && showsPart(sections, 'addOns') ? addOns.filter(a => selectedAddOns.includes(a.id)) : [];
 
@@ -342,20 +333,24 @@ export default function ProductDetailsScreen() {
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>{t(settings.addOnsTitle)}</Text>
-                    <TouchableOpacity
-                      onPress={() =>
-                        router.push({ pathname: '/category', params: { handle: addOnsCollection, name: titleOf(config, [])(addOnsCollection) } })
-                      }
-                    >
-                      <Text style={styles.viewAllText}>{t('View All')}</Text>
-                    </TouchableOpacity>
+                    {addOnGroup && (
+                      <TouchableOpacity
+                        onPress={() =>
+                          router.push({ pathname: '/category', params: { handle: addOnGroup.handle, name: addOnGroup.name } })
+                        }
+                      >
+                        <Text style={styles.viewAllText}>{t('View All')}</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
+                  <AddOnTabs groups={addOnGroups} active={addOnGroup?.handle} onPick={pickAddOnGroup} chosen={selectedAddOns} />
                   <ScrollView
+                    key={addOnGroup?.handle}
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.addOnsContainer}
                   >
-                    {addOns.map((addOn) => (
+                    {addOnGroup?.items.map((addOn) => (
                       <TouchableOpacity
                         key={addOn.id}
                         style={[
