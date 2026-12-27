@@ -8,19 +8,16 @@ import {
   TouchableOpacity,
   Dimensions,
   Platform,
-  ImageBackground,
   StatusBar,
   TextInput,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
-import { Price, SaleBadge } from '../components/price';
-import { SmallProductCard } from '../components/small-product-card';
+import { ProductCard } from '../components/product-card';
 import {
   getAllTabProducts,
   getCategoryTabs,
@@ -32,7 +29,7 @@ import { useWishlist } from '../lib/wishlist';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
-import { PRODUCT_NAME_BELOW_FROM, gridOf } from '../lib/columns';
+import { productGridOf } from '../lib/columns';
 import { choicesIn, flowersOf } from '../lib/flowers';
 import { useLanguage } from '../lib/language';
 import { shownPrice, useSalePrice } from '../lib/sales';
@@ -162,7 +159,7 @@ export default function CategoryScreen() {
   const gridAt = sections.findIndex(s => s.type === 'part');
   const grid = sections[gridAt];
   const columns = grid?.type === 'part' ? grid.columns : 2;
-  const small = columns >= PRODUCT_NAME_BELOW_FROM ? gridOf(width - scale(32), columns, scale(16), PRODUCT_NAME_BELOW_FROM) : null;
+  const cards = productGridOf(width - scale(32), columns, scale(16));
   const above = sections.slice(0, gridAt).filter(s => s.enabled);
   const below = sections.slice(gridAt + 1).filter(s => s.enabled);
 
@@ -289,7 +286,7 @@ export default function CategoryScreen() {
         keyExtractor={(product) => product.id}
         key={columns}
         numColumns={columns}
-        columnWrapperStyle={columns > 1 && { gap: small?.gap ?? scale(16) }}
+        columnWrapperStyle={columns > 1 && { gap: cards.gap }}
         showsVerticalScrollIndicator={false}
         initialNumToRender={columns > 4 ? 10 : 6}
         maxToRenderPerBatch={6}
@@ -320,10 +317,10 @@ export default function CategoryScreen() {
             </View>
           )
         }
-        renderItem={({ item: product }) => small ? (
-          <SmallProductCard
+        renderItem={({ item: product }) => (
+          <ProductCard
             product={product}
-            grid={small}
+            grid={cards}
             scale={moderateScale}
             addLook={addLook}
             wished={wishlist.has(product.id)}
@@ -331,68 +328,6 @@ export default function CategoryScreen() {
             onAdd={() => handleQuickAdd(product)}
             onOpen={() => navigateToProduct(product)}
           />
-        ) : (
-          <TouchableOpacity
-            style={[styles.productCard, columns === 1 && styles.productCardLarge]}
-            activeOpacity={0.9}
-            onPress={() => navigateToProduct(product)}
-          >
-            <ImageBackground
-              source={{ uri: product.image }}
-              style={styles.productImage}
-              imageStyle={styles.productImageStyle}
-            >
-              <LinearGradient
-                colors={['transparent', 'transparent', 'rgba(0,0,0,0.7)']}
-                locations={[0, 0.4, 1]}
-                style={styles.productGradient}
-              >
-                <SaleBadge variantId={product.variantId} price={product.price} top={scale(12)} left={scale(12)} fontSize={moderateScale(11)} />
-
-                {/* Wishlist Button */}
-                <TouchableOpacity
-                  style={styles.wishlistButton}
-                  accessibilityLabel={t('Wishlist')}
-                  onPress={() => wishlist.toggle(product.id)}
-                >
-                  <MaterialIcons
-                    name={wishlist.has(product.id) ? 'favorite' : 'favorite-border'}
-                    size={moderateScale(20)}
-                    color="#FFFFFF"
-                  />
-                </TouchableOpacity>
-
-                {/* Add to Cart Button */}
-                <TouchableOpacity
-                  style={[
-                    styles.addToCartButton,
-                    {
-                      width: addLook.px(moderateScale(40)),
-                      height: addLook.px(moderateScale(40)),
-                      borderRadius: addLook.radius(moderateScale(20)),
-                      backgroundColor: addLook.fill,
-                    },
-                  ]}
-                  hitSlop={addLook.touch(moderateScale(40))}
-                  onPress={() => handleQuickAdd(product)}
-                >
-                  <MaterialIcons name="add" size={addLook.px(moderateScale(24))} color={addLook.ink} />
-                </TouchableOpacity>
-
-                {/* Product Info */}
-                <View style={{ paddingRight: addLook.px(moderateScale(40)) + moderateScale(10) }}>
-                  <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
-                  <Price
-                    variantId={product.variantId}
-                    price={product.price}
-                    currency={product.currency}
-                    style={styles.productPrice}
-                    oldColor="rgba(255, 255, 255, 0.8)"
-                  />
-                </View>
-              </LinearGradient>
-            </ImageBackground>
-          </TouchableOpacity>
         )}
       />
 
@@ -567,66 +502,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: scale(16),
-  },
-  productCard: {
-    width: (width - scale(32) - scale(16)) / 2 - 1,
-    aspectRatio: 3 / 4,
-    borderRadius: moderateScale(16),
-    overflow: 'hidden',
-  },
-  productCardLarge: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-  },
-  productImage: {
-    flex: 1,
-  },
-  productImageStyle: {
-    borderRadius: moderateScale(16),
-  },
-  productGradient: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    padding: scale(12),
-  },
-  wishlistButton: {
-    position: 'absolute',
-    top: scale(12),
-    right: scale(12),
-    width: moderateScale(32),
-    height: moderateScale(32),
-    borderRadius: moderateScale(16),
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addToCartButton: {
-    position: 'absolute',
-    bottom: scale(12),
-    right: scale(12),
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 6,
-      },
-    }),
-  },
-  productName: {
-    fontSize: moderateScale(14),
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: verticalScale(2),
-  },
-  productPrice: {
-    fontSize: moderateScale(12),
-    color: 'rgba(255, 255, 255, 0.9)',
   },
   filterFab: {
     position: 'absolute',

@@ -1,10 +1,10 @@
-// A product in a grid with 3 or more in a row: its picture, with the name and price under it.
+// A product in a grid: its whole picture, with the name and price under it.
 
 import React from 'react';
 import { ImageBackground, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import type { drawButton } from '../lib/buttons';
-import { PRODUCT_BUTTONS_UNTIL, PRODUCT_PRICE_SIZE, cornerOf, fitName, type Grid } from '../lib/columns';
+import { PRODUCT_BUTTONS_UNTIL, PRODUCT_PRICE_SIZE, cornerOf, fitName, productButtonOf, type Grid } from '../lib/columns';
 import { useLanguage } from '../lib/language';
 import type { ShopifyProduct } from '../lib/shopify';
 import { Price, SaleBadge } from './price';
@@ -21,24 +21,23 @@ type Props = {
   onOpen: () => void;
 };
 
-export function SmallProductCard({ product, grid, scale, addLook, wished, onWish, onAdd, onOpen }: Props) {
+export function ProductCard({ product, grid, scale, addLook, wished, onWish, onAdd, onOpen }: Props) {
   const { t } = useLanguage();
   const { width, columns, nameReach } = grid;
   const { fontSize, numberOfLines } = fitName(product.name, width + nameReach * 2, columns, 2, scale);
   // On smaller pictures the buttons would leave no room to tap the product itself.
   const hasButtons = columns <= PRODUCT_BUTTONS_UNTIL;
-  const round = width / 4;
-  const inset = width / 16;
+  const { round, inset } = productButtonOf(width);
   const add = addLook.px(round);
 
   return (
     <TouchableOpacity style={{ width }} activeOpacity={0.9} accessibilityLabel={product.name} onPress={onOpen}>
       <ImageBackground
         source={{ uri: product.image }}
-        style={styles.picture}
-        imageStyle={{ borderRadius: cornerOf(scale(16), width) }}
+        style={[styles.picture, { borderRadius: cornerOf(scale(16), width) }]}
+        resizeMode="contain"
       >
-        <SaleBadge variantId={product.variantId} price={product.price} top={inset} left={inset} fontSize={Math.max(8, width * 0.1)} short />
+        <SaleBadge variantId={product.variantId} price={product.price} top={inset} left={inset} fontSize={Math.min(scale(11), Math.max(8, width * 0.1))} short={columns > 2} />
         {hasButtons && (
           <>
             <TouchableOpacity
@@ -77,7 +76,8 @@ export function SmallProductCard({ product, grid, scale, addLook, wished, onWish
 }
 
 const styles = StyleSheet.create({
-  picture: { aspectRatio: 3 / 4 },
+  // The shop's pictures are square. Any other shape is shown whole too, with white next to it.
+  picture: { aspectRatio: 1, backgroundColor: '#FFFFFF', overflow: 'hidden' },
   button: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   wish: { backgroundColor: 'rgba(0, 0, 0, 0.25)' },
   info: { marginTop: 5 },
