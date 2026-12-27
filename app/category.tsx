@@ -24,6 +24,7 @@ import { SmallProductCard } from '../components/small-product-card';
 import {
   getAllTabProducts,
   getCategoryTabs,
+  getProductColors,
   getProductsByCollection,
   type ShopifyProduct,
 } from '../lib/shopify';
@@ -32,6 +33,7 @@ import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
 import { PRODUCT_NAME_BELOW_FROM, gridOf } from '../lib/columns';
+import { choicesIn, flowersOf } from '../lib/flowers';
 import { useLanguage } from '../lib/language';
 import { shownPrice, useSalePrice } from '../lib/sales';
 import { NO_FILTERS, applyFilters, countFilters, searchProducts, usesPrices } from '../lib/search';
@@ -132,11 +134,28 @@ export default function CategoryScreen() {
     };
   }, [collectionHandle, allTab, refreshCount]);
 
+  // Colours are only needed once the filters have been opened. Without them the filter leaves colours out.
+  const [colorsById, setColorsById] = useState<Map<string, string[]> | null>(null);
+  const [needsColors, setNeedsColors] = useState(showFilters);
+  if (showFilters && !needsColors) setNeedsColors(true);
+  useEffect(() => {
+    if (!needsColors) return;
+    let mounted = true;
+    getProductColors()
+      .catch(() => new Map<string, string[]>())
+      .then(colors => {
+        if (mounted) setColorsById(old => (colors.size || !old ? colors : old));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [needsColors, refreshCount]);
+
   // Tab selection is handled by loading that collection.
   const salePrice = useSalePrice(usesPrices(filters) ? products.map(p => p.variantId) : []);
-  const filteredProducts = applyFilters(searchProducts(products, searchText), filters, p =>
-    shownPrice(p.price, salePrice(p.variantId, p.price)),
-  );
+  const colorsOf = (p: ShopifyProduct) => colorsById?.get(p.id) ?? [];
+  const foundProducts = searchProducts(products, searchText);
+  const filteredProducts = applyFilters(foundProducts, filters, p => shownPrice(p.price, salePrice(p.variantId, p.price)), colorsOf);
 
   // Sections added in the App Studio go above and below the products.
   const sections = useAppConfig().config.pages.category;
@@ -404,6 +423,8 @@ export default function CategoryScreen() {
       <FilterSheet
         visible={showFilters}
         filters={filters}
+        flowers={showFilters ? choicesIn(foundProducts, flowersOf, filters.flowers) : []}
+        colors={colorsById && choicesIn(foundProducts, colorsOf, filters.colors)}
         count={loading || error ? null : filteredProducts.length}
         onChange={setFilters}
         onClose={() => setShowFilters(false)}
