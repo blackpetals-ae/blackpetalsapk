@@ -1,11 +1,13 @@
 // Searching, filtering and sorting the product list.
 
+import { flowersOf } from './flowers';
 import type { ShopifyProduct } from './shopify';
 
 export type Sort = 'featured' | 'low' | 'high' | 'name';
-export type Filters = { sort: Sort; price: string; inStock: boolean };
+/** A product passes with any of the chosen flowers and any of the chosen colours. None chosen means all pass. */
+export type Filters = { sort: Sort; price: string; flowers: string[]; colors: string[]; inStock: boolean };
 
-export const NO_FILTERS: Filters = { sort: 'featured', price: 'any', inStock: false };
+export const NO_FILTERS: Filters = { sort: 'featured', price: 'any', flowers: [], colors: [], inStock: false };
 
 export const SORTS: { id: Sort; label: string }[] = [
   { id: 'featured', label: 'Recommended' },
@@ -25,7 +27,7 @@ export const PRICES: { id: string; label: string; min: number; max: number }[] =
 ];
 
 export const countFilters = (f: Filters) =>
-  Number(f.sort !== 'featured') + Number(f.price !== 'any') + Number(f.inStock);
+  Number(f.sort !== 'featured') + Number(f.price !== 'any') + f.flowers.length + f.colors.length + Number(f.inStock);
 
 // Product names are in English, so common Arabic words are looked up by their meaning.
 const ARABIC_WORDS: Record<string, string> = {
@@ -74,14 +76,24 @@ export function searchProducts(products: ShopifyProduct[], query: string): Shopi
 /** Whether these filters need to know what every product costs. */
 export const usesPrices = (f: Filters) => f.price !== 'any' || f.sort === 'low' || f.sort === 'high';
 
-/** `pays` gives what the customer pays for a product, after discounts. */
+/** `pays` gives what the customer pays for a product, after discounts, and `colorsOf` its colours. */
 export function applyFilters(
   products: ShopifyProduct[],
-  { sort, price, inStock }: Filters,
+  { sort, price, flowers, colors, inStock }: Filters,
   pays: (p: ShopifyProduct) => number,
+  colorsOf: (p: ShopifyProduct) => string[],
 ): ShopifyProduct[] {
   const band = PRICES.find(p => p.id === price) ?? PRICES[0];
-  const out = products.filter(p => pays(p) >= band.min && pays(p) < band.max && (!inStock || p.available));
+  const hasAny = (chosen: string[], has: (p: ShopifyProduct) => string[], p: ShopifyProduct) =>
+    !chosen.length || has(p).some(v => chosen.includes(v));
+  const out = products.filter(
+    p =>
+      pays(p) >= band.min &&
+      pays(p) < band.max &&
+      (!inStock || p.available) &&
+      hasAny(colors, colorsOf, p) &&
+      hasAny(flowers, flowersOf, p),
+  );
   if (sort === 'low') out.sort((a, b) => pays(a) - pays(b));
   if (sort === 'high') out.sort((a, b) => pays(b) - pays(a));
   if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name));

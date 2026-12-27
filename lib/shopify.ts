@@ -322,6 +322,46 @@ async function fetchProductsByCollection(
   return edges.map((e: any) => mapProduct(e.node));
 }
 
+/** The website's "Colors" filter, set in Shopify under Search & Discovery. */
+const COLOR_FILTER = 'filter.p.m.custom.colors_list';
+
+/**
+ * Colours of each product, by product id. The app may not be allowed to read the field that
+ * holds them, but anyone may filter by it, so this asks which products each colour has.
+ */
+export function getProductColors(): Promise<Map<string, string[]>> {
+  return cached('product-colors', async () => {
+    const data = await shopifyFetch<any>(
+      `{ search(query: "", types: PRODUCT, first: 1) { productFilters { id values { label input } } } }`,
+    );
+    const values: { label: string; input: string }[] =
+      data.search.productFilters.find((f: any) => f.id === COLOR_FILTER)?.values ?? [];
+    const colors = new Map<string, string[]>();
+    let pages = values.map(v => ({ color: v.label, filter: JSON.parse(v.input), after: null as string | null }));
+    while (pages.length) {
+      const found: any = await shopifyFetch<any>(
+        `query ProductColors(${pages.map((_, i) => `$f${i}: ProductFilter!, $a${i}: String`).join(', ')}) {
+          ${pages
+            .map(
+              (_, i) => `c${i}: search(query: "", types: PRODUCT, first: 250, after: $a${i}, productFilters: [$f${i}]) {
+                pageInfo { hasNextPage endCursor } nodes { ... on Product { id } }
+              }`,
+            )
+            .join('\n')}
+        }`,
+        Object.fromEntries(pages.flatMap((p, i) => [[`f${i}`, p.filter], [`a${i}`, p.after]])),
+      );
+      pages.forEach((p, i) =>
+        found[`c${i}`].nodes.forEach((n: any) => colors.set(n.id, [...(colors.get(n.id) ?? []), p.color])),
+      );
+      pages = pages
+        .map((p, i) => ({ ...p, after: found[`c${i}`].pageInfo.endCursor, more: found[`c${i}`].pageInfo.hasNextPage }))
+        .filter(p => p.more);
+    }
+    return colors;
+  });
+}
+
 /** Products in the order asked for. Ones no longer in the store are left out. */
 export function getProductsByIds(ids: string[]): Promise<ShopifyProduct[]> {
   return cached(`products:${ids.join()}`, async () => {
