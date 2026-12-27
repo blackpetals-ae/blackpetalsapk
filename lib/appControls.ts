@@ -110,7 +110,7 @@ export const DEFAULT_CONTROLS: AppControls = {
     item('orders', 'receipt-long', 'My Orders', screen('/myorders')),
     item('trackorder', 'local-shipping', 'Track my Order', screen('/trackorder')),
     item('receipt', 'receipt', 'Order Receipt', screen('/orderreceipt')),
-    item('wishlist', 'favorite-border', 'Wishlist', none),
+    item('wishlist', 'favorite-border', 'Wishlist', screen('/wishlist')),
     item('settings', 'settings', 'Settings', none),
     item('help', 'help-outline', 'Help & Support', { type: 'support' }),
   ],
@@ -239,7 +239,8 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
       label: str(m.label),
       enabled: bool(m.enabled, true),
       badge: str(m.badge),
-      link: parseLink(m.link),
+      // Saved without a link from before the app had this screen.
+      link: m.id === 'wishlist' && obj(m.link).type === 'none' ? screen('/wishlist') : parseLink(m.link),
     })),
     quickActions: list(saved.quickActions, d.quickActions, (q, i) => {
       const [from, to] = Array.isArray(q.colors) ? q.colors : [];

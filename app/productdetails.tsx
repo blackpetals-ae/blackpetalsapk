@@ -28,8 +28,10 @@ import { getAddOns, type AddOnDef } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useLanguage } from '../lib/language';
+import { titleOf } from '../lib/links';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { formatPrice, getProductDetails, type ProductMedia, type ShopifyProduct } from '../lib/shopify';
+import { useWishlist } from '../lib/wishlist';
 
 const { width, height } = Dimensions.get('window');
 
@@ -79,10 +81,11 @@ export default function ProductDetailsScreen() {
   };
   const hasPrice = Number.isFinite(product.price);
 
-  const [isFavorite, setIsFavorite] = useState(false);
+  const wishlist = useWishlist();
+  const isFavorite = wishlist.has(product.id);
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [personalMessage, setPersonalMessage] = useState('');
-  const { addItem } = useCart();
+  const { addItem, ensureItem } = useCart();
   const { config, refreshCount } = useAppConfig();
   const settings = config.product;
   const refreshControl = usePullToRefresh(insets.top);
@@ -164,21 +167,30 @@ export default function ProductDetailsScreen() {
     );
   };
 
+  const cartItem = () => ({
+    productId: product.id,
+    variantId: product.variantId,
+    name: product.name,
+    image: product.image,
+    price: product.price,
+    currency: product.currency,
+    size: '',
+    addOns: chosenAddOns.map(a => ({ id: a.id, variantId: a.variantId, name: a.name, price: a.price })),
+    message: (settings.messageEnabled && showsPart(sections, 'message') && personalMessage.trim()) || undefined,
+    quantity: 1,
+  });
+
   const handleAddToCart = () => {
     if (!hasPrice) return;
-    addItem({
-      productId: product.id,
-      variantId: product.variantId,
-      name: product.name,
-      image: product.image,
-      price: product.price,
-      currency: product.currency,
-      size: '',
-      addOns: chosenAddOns.map(a => ({ id: a.id, variantId: a.variantId, name: a.name, price: a.price })),
-      message: (settings.messageEnabled && showsPart(sections, 'message') && personalMessage.trim()) || undefined,
-      quantity: 1,
-    });
+    addItem(cartItem());
     router.push('/cart');
+  };
+
+  // Straight to checkout, which asks a guest to sign in first.
+  const handleBuyNow = () => {
+    if (!hasPrice) return;
+    ensureItem(cartItem());
+    router.push('/checkout');
   };
 
   // Calculate total price
@@ -239,7 +251,8 @@ export default function ProductDetailsScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.glassButton}
-                  onPress={() => setIsFavorite(!isFavorite)}
+                  accessibilityLabel={t('Wishlist')}
+                  onPress={() => wishlist.toggle(product.id)}
                 >
                   <MaterialIcons
                     name={isFavorite ? 'favorite' : 'favorite-border'}
@@ -302,7 +315,11 @@ export default function ProductDetailsScreen() {
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>{t(settings.addOnsTitle)}</Text>
-                    <TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() =>
+                        router.push({ pathname: '/category', params: { handle: addOnsCollection, name: titleOf(config, [])(addOnsCollection) } })
+                      }
+                    >
                       <Text style={styles.viewAllText}>{t('View All')}</Text>
                     </TouchableOpacity>
                   </View>
@@ -364,7 +381,7 @@ export default function ProductDetailsScreen() {
       {/* Fixed Bottom Action Bar */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + verticalScale(16) }]}>
         <View style={styles.bottomBarContent}>
-          <TouchableOpacity style={styles.buyNowButton}>
+          <TouchableOpacity style={styles.buyNowButton} disabled={!hasPrice} onPress={handleBuyNow}>
             <Text style={styles.buyNowText}>{t('Buy Now')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.addToCartButton} disabled={!hasPrice} onPress={handleAddToCart}>

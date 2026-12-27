@@ -275,6 +275,10 @@ export const ARABIC: Record<string, string> = {
   'Final delivery fee and taxes are confirmed on the secure payment page.': 'تُؤكد رسوم التوصيل والضرائب النهائية في صفحة الدفع الآمنة.',
   'Continue to secure payment': 'المتابعة إلى الدفع الآمن',
 
+  // Wishlist and custom bouquets
+  'Tap the heart on a product to keep it here.': 'اضغط على القلب في أي منتج لحفظه هنا.',
+  'Hello, I would like to order a custom bouquet.': 'مرحبًا، أود طلب باقة خاصة.',
+
   // Orders
   'Sign in to see your orders and track deliveries.': 'سجّل الدخول لعرض طلباتك وتتبع التوصيل.',
   'Sign in': 'تسجيل الدخول',
