@@ -6,13 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
-  ImageBackground,
   StatusBar,
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   getCollections,
@@ -20,15 +18,16 @@ import {
   type CollectionGroup,
   type ShopifyCollection,
 } from '../lib/shopify';
+import { CollectionCard } from '../components/collection-card';
 import { collectionName } from '../lib/appConfig';
 import { useAppConfig } from '../lib/appConfigContext';
+import { gridOf } from '../lib/columns';
 import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width } = Dimensions.get('window');
 const GAP = 12;
 const PAD = 16;
-const CARD_W = (width - PAD * 2 - GAP) / 2 - 1;
 
 const colors = {
   primary: '#d60407',
@@ -55,6 +54,7 @@ export default function CollectionsScreen() {
 
   const { config, refreshCount } = useAppConfig();
   const refreshControl = usePullToRefresh();
+  const grid = gridOf(width - PAD * 2, config.collections.columns[type], GAP);
   const [groups, setGroups] = useState<CollectionGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -113,15 +113,17 @@ export default function CollectionsScreen() {
         {groups.map(group => (
           <View key={group.title || 'all'} style={styles.group}>
             {!!group.title && <Text style={styles.groupTitle}>{t(group.title)}</Text>}
-            <View style={styles.grid}>
+            <View style={[styles.grid, { gap: grid.gap }]}>
               {group.items.map(c => (
-                <TouchableOpacity key={c.handle} style={styles.card} activeOpacity={0.9} onPress={() => open(c)}>
-                  <ImageBackground source={{ uri: c.image }} style={styles.cardImage} imageStyle={styles.cardImageStyle}>
-                    <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.cardGradient}>
-                      <Text style={styles.cardName} numberOfLines={2}>{t(c.name)}</Text>
-                    </LinearGradient>
-                  </ImageBackground>
-                </TouchableOpacity>
+                <CollectionCard
+                  key={c.handle}
+                  grid={grid}
+                  name={t(c.name)}
+                  image={c.image}
+                  radius={16}
+                  big={{ fontSize: 14, padding: 12 }}
+                  onPress={() => open(c)}
+                />
               ))}
             </View>
           </View>
@@ -145,11 +147,6 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '800', color: colors.text },
   group: { marginBottom: 24 },
   groupTitle: { fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  card: { width: CARD_W, aspectRatio: 4 / 5, borderRadius: 16, overflow: 'hidden' },
-  cardImage: { flex: 1 },
-  cardImageStyle: { borderRadius: 16 },
-  cardGradient: { flex: 1, justifyContent: 'flex-end', padding: 12 },
-  cardName: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
   stateText: { textAlign: 'center', color: colors.textSecondary, marginTop: 40 },
 });
