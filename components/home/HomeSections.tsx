@@ -159,6 +159,49 @@ function Row({ children }: { children: React.ReactNode }) {
   );
 }
 
+const PAGE_GAP = scale(12);
+const PRODUCTS_PER_PAGE = 3;
+
+/** A row that shows `perPage` whole cards and moves by that many with each swipe. */
+function Pages({ look, perPage, children }: { look: Look; perPage: number; children: (cardWidth: number) => React.ReactNode[] }) {
+  const [index, setIndex] = useState(0);
+  const cards = children((look.width - PAGE_GAP * (perPage - 1)) / perPage);
+  const count = Math.ceil(cards.length / perPage);
+  // One gap wider than the cards, so a page ends exactly where the next card starts.
+  const page = look.width + PAGE_GAP;
+  return (
+    <>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        scrollEnabled={count > 1}
+        showsHorizontalScrollIndicator={false}
+        style={{ width: page }}
+        contentContainerStyle={styles.pages}
+        scrollEventThrottle={32}
+        onScroll={({ nativeEvent: { contentOffset, contentSize } }) => {
+          // A partly full last page ends early, where its cards still fill the row.
+          const atEnd = contentOffset.x + page >= contentSize.width - 1;
+          setIndex(atEnd ? count - 1 : Math.round(contentOffset.x / page));
+        }}
+      >
+        {cards}
+      </ScrollView>
+      {count > 1 && <Dots count={count} index={index} />}
+    </>
+  );
+}
+
+function Dots({ count, index }: { count: number; index: number }) {
+  return (
+    <View style={styles.dots}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+      ))}
+    </View>
+  );
+}
+
 function Announcement({ section, look, onOpen }: SectionProps & { section: SectionOf<'announcement'> }) {
   const { t } = useLanguage();
   if (!section.text) return null;
@@ -209,13 +252,7 @@ function Slider({ section, look, onOpen }: SectionProps & { section: SectionOf<'
           <Banner key={slide.id} slide={slide} look={look} onOpen={onOpen} />
         ))}
       </ScrollView>
-      {count > 1 && (
-        <View style={styles.dots}>
-          {slides.map((slide, i) => (
-            <View key={slide.id} style={[styles.dot, i === index && styles.dotActive]} />
-          ))}
-        </View>
-      )}
+      {count > 1 && <Dots count={count} index={index} />}
     </Frame>
   );
 }
@@ -354,11 +391,11 @@ function Offers({ section, look, onOpen }: SectionProps & { section: SectionOf<'
   if (!offers.length) return null;
   return (
     <Block title={section.title} look={look}>
-      <Row>
-        {offers.map(offer => (
+      <Pages look={look} perPage={1}>
+        {cardWidth => offers.map(offer => (
           <TouchableOpacity
             key={offer.id}
-            style={[styles.offerCard, { backgroundColor: offer.color, borderRadius: look.radius }]}
+            style={[styles.offerCard, { width: cardWidth, backgroundColor: offer.color, borderRadius: look.radius }]}
             activeOpacity={0.9}
             disabled={offer.link.type === 'none'}
             onPress={() => onOpen(offer.link)}
@@ -377,7 +414,7 @@ function Offers({ section, look, onOpen }: SectionProps & { section: SectionOf<'
             {!!offer.image && <Image source={{ uri: thumb(offer.image, 400) }} style={styles.offerImage} />}
           </TouchableOpacity>
         ))}
-      </Row>
+      </Pages>
     </Block>
   );
 }
@@ -401,11 +438,11 @@ function ProductRow({ section, look, onOpen }: SectionProps & { section: Section
   if (!products.length) return null;
   return (
     <Block title={section.title} look={look} onSeeAll={() => onOpen({ type: 'collection', value: collection })}>
-      <Row>
-        {products.map(product => (
+      <Pages look={look} perPage={PRODUCTS_PER_PAGE}>
+        {cardWidth => products.map(product => (
           <TouchableOpacity
             key={product.id}
-            style={[styles.productCard, { borderRadius: look.radius }]}
+            style={[styles.productCard, { width: cardWidth, borderRadius: cornerOf(look.radius, cardWidth) }]}
             activeOpacity={0.9}
             onPress={() => openProduct(product)}
           >
@@ -413,9 +450,10 @@ function ProductRow({ section, look, onOpen }: SectionProps & { section: Section
             <SaleBadge
               variantId={product.variantId}
               price={product.price}
-              top={scale(8)}
-              left={scale(8)}
-              fontSize={moderateScale(11)}
+              top={scale(6)}
+              left={scale(6)}
+              fontSize={moderateScale(10)}
+              short
             />
             <View style={styles.productBody}>
               <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
@@ -423,7 +461,7 @@ function ProductRow({ section, look, onOpen }: SectionProps & { section: Section
             </View>
           </TouchableOpacity>
         ))}
-      </Row>
+      </Pages>
     </Block>
   );
 }
@@ -639,12 +677,13 @@ const styles = StyleSheet.create({
     marginBottom: verticalScale(20),
   },
   announcementText: { flex: 1, fontSize: moderateScale(13), fontWeight: '700' },
+  // The space at the end lets the last page line up like the others.
+  pages: { gap: PAGE_GAP, paddingRight: PAGE_GAP },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: scale(6), marginTop: verticalScale(10) },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#d4d4d4' },
   dotActive: { width: 16, backgroundColor: '#d60407' },
   offerCard: {
     flexDirection: 'row',
-    width: moderateScale(260),
     height: moderateScale(124),
     overflow: 'hidden',
   },
@@ -662,10 +701,10 @@ const styles = StyleSheet.create({
   },
   offerCodeText: { color: '#FFFFFF', fontSize: moderateScale(12), fontWeight: '800', letterSpacing: 1 },
   offerImage: { width: moderateScale(96), height: '100%' },
-  productCard: { width: moderateScale(150), backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  productImage: { width: '100%', height: moderateScale(150) },
-  productBody: { padding: scale(10), gap: 4 },
-  productName: { color: '#1c0d15', fontSize: moderateScale(13), fontWeight: '600' },
+  productCard: { backgroundColor: '#FFFFFF', overflow: 'hidden' },
+  productImage: { width: '100%', aspectRatio: 1 },
+  productBody: { padding: scale(8), gap: 4 },
+  productName: { color: '#1c0d15', fontSize: moderateScale(12), fontWeight: '600' },
   productPrice: { color: '#d60407', fontSize: moderateScale(13), fontWeight: '800' },
   bannerContainer: {
     overflow: 'hidden',
