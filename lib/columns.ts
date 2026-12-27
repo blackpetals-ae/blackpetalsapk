@@ -5,13 +5,10 @@ import { int } from './parse';
 
 export const readColumns = (v: unknown, fallback: number): number => int(v, fallback, 2, 6);
 
-/** 1 and 2 are the standard product cards, with everything on the picture. */
 export const readProductColumns = (v: unknown): number => int(v, 2, 1, 6);
-/** From here a product's name and price go under its picture. */
-export const PRODUCT_NAME_BELOW_FROM = 3;
 /** With more than this in a row, the heart and + buttons don't fit on the picture. */
 export const PRODUCT_BUTTONS_UNTIL = 4;
-export const PRODUCT_PRICE_SIZE: Record<number, number> = { 3: 12, 4: 11, 5: 9.5, 6: 8 };
+export const PRODUCT_PRICE_SIZE: Record<number, number> = { 1: 14, 2: 13, 3: 12, 4: 11, 5: 9.5, 6: 8 };
 
 /** Add-ons side by side before the customer has to scroll. */
 export const readAddOnColumns = (v: unknown): number => int(v, 4, 2, 6);
@@ -25,7 +22,7 @@ const ADD_ON_SIZE: Record<number, { name: number; price: number }> = {
 
 /** From this many columns a name no longer fits on the picture, so it goes under it. */
 const NAME_BELOW_FROM = 4;
-const NAME_SIZE: Record<number, number> = { 3: 13, 4: 12, 5: 11, 6: 10 };
+const NAME_SIZE: Record<number, number> = { 1: 16, 2: 14, 3: 13, 4: 12, 5: 11, 6: 10 };
 const MIN_NAME_SIZE = 6.5;
 /** Width of a wide-ish bold letter, as a share of the font size. */
 const LETTER = 0.67;
@@ -45,6 +42,12 @@ export function gridOf(total: number, columns: number, gap: number, nameBelowFro
   };
 }
 export type Grid = ReturnType<typeof gridOf>;
+
+/** A grid of products. Their names and prices are always under the pictures, which stay uncovered. */
+export const productGridOf = (total: number, columns: number, gap: number): Grid => gridOf(total, columns, gap, 1);
+
+/** Size of the heart and + buttons on a product's picture, and their distance from its edges. */
+export const productButtonOf = (width: number) => ({ round: Math.min(40, width / 4), inset: Math.min(12, width / 16) });
 
 /** Small enough for the longest word to stay whole. One that still can't fit gets a single line, to end in "…" and not break in two. */
 export function fitName(name: string, room: number, columns: number, lines: number, scale = (n: number) => n) {
