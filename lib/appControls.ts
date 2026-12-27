@@ -2,6 +2,7 @@
 // Studio's src/shared/appControls.js. The defaults are what the app shows until
 // something is published there.
 
+import { parseButtons, type ButtonLooks } from './buttons';
 import { MESSAGE_MAX } from './delivery';
 import { parseLink, type AppLink } from './homeLayout';
 import { bool, color, day, https, int, list, obj, str, strings, text } from './parse';
@@ -70,6 +71,7 @@ export type AppControls = {
     termsUrl: string;
   };
   updates: { minVersion: string; message: string; iosUrl: string; androidUrl: string };
+  buttons: ButtonLooks;
 };
 
 const screen = (value: string): AppLink => ({ type: 'screen', value });
@@ -191,6 +193,7 @@ export const DEFAULT_CONTROLS: AppControls = {
     iosUrl: '',
     androidUrl: '',
   },
+  buttons: parseButtons(null),
 };
 
 // The Studio saves every setting at once, including ones nobody touched. These two of
@@ -302,5 +305,6 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
       iosUrl: https(updates.iosUrl),
       androidUrl: https(updates.androidUrl),
     },
+    buttons: parseButtons(saved.buttons),
   };
 }

@@ -23,6 +23,7 @@ import { formatPrice } from '../lib/shopify';
 import { createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
+import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
@@ -84,6 +85,7 @@ export default function CartScreen() {
   } = useCart();
   const { config, refreshCount } = useAppConfig();
   const { store, product: settings } = config;
+  const checkoutLook = drawButton(config.buttons.checkout);
   const refreshControl = usePullToRefresh();
   const { addOnsEnabled } = settings;
   const { groups: addOnGroups, group: addOnGroup, pick: pickAddOnGroup } = useAddOns();
@@ -382,19 +384,29 @@ export default function CartScreen() {
               <Text style={styles.totalPayValue}>{formatPrice(total, currency)}</Text>
             </View>
             <TouchableOpacity
-              style={[styles.checkoutButton, !store.ordersOpen && { opacity: 0.4 }]}
+              style={[
+                styles.checkoutButton,
+                { borderRadius: checkoutLook.radius(moderateScale(28)), ...checkoutLook.shadow },
+                !store.ordersOpen && { opacity: 0.4 },
+              ]}
               activeOpacity={0.9}
               disabled={!store.ordersOpen}
               onPress={handleCheckout}
             >
               <LinearGradient
-                colors={['#d60407', '#ef4a4c']}
+                colors={checkoutLook.standardColor ? ['#d60407', '#ef4a4c'] : [checkoutLook.fill, checkoutLook.fill]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={styles.checkoutGradient}
+                style={[styles.checkoutGradient, { height: checkoutLook.px(moderateScale(56)) }]}
               >
-                <Text style={styles.checkoutText}>{t('Proceed to Checkout')}</Text>
-                <MaterialIcons name="arrow-forward" size={moderateScale(20)} color="#FFFFFF" />
+                <Text
+                  style={[styles.checkoutText, { fontSize: checkoutLook.px(moderateScale(16)), color: checkoutLook.ink }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {t('Proceed to Checkout')}
+                </Text>
+                <MaterialIcons name="arrow-forward" size={checkoutLook.px(moderateScale(20))} color={checkoutLook.ink} />
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -780,7 +792,6 @@ const styles = StyleSheet.create({
   },
   checkoutButton: {
     flex: 1,
-    borderRadius: moderateScale(28),
     overflow: 'hidden',
     ...Platform.select({
       ios: {
@@ -795,15 +806,13 @@ const styles = StyleSheet.create({
     }),
   },
   checkoutGradient: {
-    height: moderateScale(56),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: scale(8),
   },
   checkoutText: {
-    fontSize: moderateScale(16),
+    flexShrink: 1,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });
