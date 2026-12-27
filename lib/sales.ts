@@ -149,3 +149,12 @@ export function useSalePrice(variantIds: string[]): (variantId: string, price: n
   }, [key, refreshCount]);
   return (id, price) => Math.round(price * (known.get(id)?.share ?? 1) * 100) / 100;
 }
+
+/**
+ * A discounted price as the product screens show it: to the nearest whole dirham. The cart and
+ * checkout show the exact amount, because that is what Shopify charges.
+ */
+export function shownPrice(price: number, now: number): number {
+  const whole = Math.round(now);
+  return now < price && whole > 0 && whole < price ? whole : now;
+}

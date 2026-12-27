@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
-import { Price } from '../components/price';
+import { Price, SaleBadge } from '../components/price';
 import { SmallProductCard } from '../components/small-product-card';
 import {
   getAllTabProducts,
@@ -33,7 +33,7 @@ import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
 import { PRODUCT_NAME_BELOW_FROM, gridOf } from '../lib/columns';
 import { useLanguage } from '../lib/language';
-import { useSalePrice } from '../lib/sales';
+import { shownPrice, useSalePrice } from '../lib/sales';
 import { NO_FILTERS, applyFilters, countFilters, searchProducts, usesPrices } from '../lib/search';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
@@ -134,7 +134,9 @@ export default function CategoryScreen() {
 
   // Tab selection is handled by loading that collection.
   const salePrice = useSalePrice(usesPrices(filters) ? products.map(p => p.variantId) : []);
-  const filteredProducts = applyFilters(searchProducts(products, searchText), filters, p => salePrice(p.variantId, p.price));
+  const filteredProducts = applyFilters(searchProducts(products, searchText), filters, p =>
+    shownPrice(p.price, salePrice(p.variantId, p.price)),
+  );
 
   // Sections added in the App Studio go above and below the products.
   const sections = useAppConfig().config.pages.category;
@@ -326,6 +328,8 @@ export default function CategoryScreen() {
                 locations={[0, 0.4, 1]}
                 style={styles.productGradient}
               >
+                <SaleBadge variantId={product.variantId} price={product.price} top={scale(12)} left={scale(12)} fontSize={moderateScale(11)} />
+
                 {/* Wishlist Button */}
                 <TouchableOpacity
                   style={styles.wishlistButton}
