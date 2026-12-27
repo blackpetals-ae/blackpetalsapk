@@ -174,6 +174,7 @@ export const ARABIC: Record<string, string> = {
   // Product
   Share: 'مشاركة',
   '{n} Reviews': '{n} تقييم',
+  '{n}% OFF': 'خصم {n}%',
   'Price unavailable': 'السعر غير متوفر',
   'FREE DELIVERY': 'توصيل مجاني',
   DELIVERY: 'توصيل',

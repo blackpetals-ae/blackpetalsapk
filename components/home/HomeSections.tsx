@@ -24,7 +24,7 @@ import { useLanguage } from '../../lib/language';
 import { openVideo } from '../../lib/links';
 import { getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
 import { CollectionCard } from '../collection-card';
-import { Price } from '../price';
+import { Price, SaleBadge } from '../price';
 import { iconName } from './icon-name';
 import { Reviews } from './Reviews';
 
@@ -410,6 +410,13 @@ function ProductRow({ section, look, onOpen }: SectionProps & { section: Section
             onPress={() => openProduct(product)}
           >
             <Image source={{ uri: product.image }} style={styles.productImage} />
+            <SaleBadge
+              variantId={product.variantId}
+              price={product.price}
+              top={scale(8)}
+              left={scale(8)}
+              fontSize={moderateScale(11)}
+            />
             <View style={styles.productBody}>
               <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
               <Price variantId={product.variantId} price={product.price} currency={product.currency} style={styles.productPrice} />

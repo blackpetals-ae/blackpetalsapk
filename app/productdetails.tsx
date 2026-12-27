@@ -24,7 +24,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import AddOnName from '../components/add-on-name';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
-import { Price, PriceText } from '../components/price';
+import { Price, PriceText, SaleBadge } from '../components/price';
 import { addOnsOf } from '../lib/columns';
 import { addOnColumns, showsPart } from '../lib/pages';
 import { useCart } from '../lib/cart';
@@ -287,6 +287,15 @@ export default function ProductDetailsScreen() {
             </View>
           </LinearGradient>
 
+          {/* Under the back button, which has the corner itself. */}
+          <SaleBadge
+            variantId={product.variantId}
+            price={product.price}
+            top={insets.top + verticalScale(20) + photoLook.px(moderateScale(40))}
+            left={scale(16)}
+            fontSize={moderateScale(14)}
+          />
+
           {/* On a dark pill, so it stays readable on light photos. */}
           {media.length > 1 && (
             <View style={styles.counter} pointerEvents="none">
@@ -391,6 +400,7 @@ export default function ProductDetailsScreen() {
                       >
                         <View style={styles.addOnImageContainer}>
                           <Image source={{ uri: addOn.image }} style={styles.addOnImage} />
+                          <SaleBadge variantId={addOn.variantId} price={addOn.price} top={scale(4)} left={scale(4)} fontSize={moderateScale(9)} short />
                         </View>
                         <AddOnName name={addOn.name} fit={addOnLook.fitName} style={styles.addOnName} />
                         <Price variantId={addOn.variantId} price={addOn.price} currency={addOn.currency} style={[styles.addOnPrice, addOnLook.price]} />

@@ -7,7 +7,7 @@ import type { drawButton } from '../lib/buttons';
 import { PRODUCT_BUTTONS_UNTIL, PRODUCT_PRICE_SIZE, cornerOf, fitName, type Grid } from '../lib/columns';
 import { useLanguage } from '../lib/language';
 import type { ShopifyProduct } from '../lib/shopify';
-import { Price } from './price';
+import { Price, SaleBadge } from './price';
 
 type Props = {
   product: ShopifyProduct;
@@ -38,6 +38,7 @@ export function SmallProductCard({ product, grid, scale, addLook, wished, onWish
         style={styles.picture}
         imageStyle={{ borderRadius: cornerOf(scale(16), width) }}
       >
+        <SaleBadge variantId={product.variantId} price={product.price} top={inset} left={inset} fontSize={Math.max(8, width * 0.1)} short />
         {hasButtons && (
           <>
             <TouchableOpacity
