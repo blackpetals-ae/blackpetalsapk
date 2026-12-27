@@ -20,6 +20,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
 import { Price } from '../components/price';
+import { SmallProductCard } from '../components/small-product-card';
 import {
   getAllProducts,
   getCategoryTabs,
@@ -30,6 +31,7 @@ import { useWishlist } from '../lib/wishlist';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
+import { PRODUCT_NAME_BELOW_FROM, gridOf } from '../lib/columns';
 import { useLanguage } from '../lib/language';
 import { useSalePrice } from '../lib/sales';
 import { NO_FILTERS, applyFilters, countFilters, searchProducts, usesPrices } from '../lib/search';
@@ -139,6 +141,7 @@ export default function CategoryScreen() {
   const gridAt = sections.findIndex(s => s.type === 'part');
   const grid = sections[gridAt];
   const columns = grid?.type === 'part' ? grid.columns : 2;
+  const small = columns >= PRODUCT_NAME_BELOW_FROM ? gridOf(width - scale(32), columns, scale(16), PRODUCT_NAME_BELOW_FROM) : null;
   const above = sections.slice(0, gridAt).filter(s => s.enabled);
   const below = sections.slice(gridAt + 1).filter(s => s.enabled);
 
@@ -265,9 +268,9 @@ export default function CategoryScreen() {
         keyExtractor={(product) => product.id}
         key={columns}
         numColumns={columns}
-        columnWrapperStyle={columns > 1 && { gap: scale(16) }}
+        columnWrapperStyle={columns > 1 && { gap: small?.gap ?? scale(16) }}
         showsVerticalScrollIndicator={false}
-        initialNumToRender={6}
+        initialNumToRender={columns > 4 ? 10 : 6}
         maxToRenderPerBatch={6}
         windowSize={5}
         removeClippedSubviews
@@ -296,7 +299,18 @@ export default function CategoryScreen() {
             </View>
           )
         }
-        renderItem={({ item: product }) => (
+        renderItem={({ item: product }) => small ? (
+          <SmallProductCard
+            product={product}
+            grid={small}
+            scale={moderateScale}
+            addLook={addLook}
+            wished={wishlist.has(product.id)}
+            onWish={() => wishlist.toggle(product.id)}
+            onAdd={() => handleQuickAdd(product)}
+            onOpen={() => navigateToProduct(product)}
+          />
+        ) : (
           <TouchableOpacity
             style={[styles.productCard, columns === 1 && styles.productCardLarge]}
             activeOpacity={0.9}

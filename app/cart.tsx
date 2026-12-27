@@ -15,16 +15,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import AddOnName from '../components/add-on-name';
 import { AddOnTabs } from '../components/add-on-tabs';
 import { PageSections } from '../components/page-sections';
 import { Price } from '../components/price';
 import { useCart } from '../lib/cart';
-import { addOnWidth, useAddOns } from '../lib/addons';
+import { useAddOns } from '../lib/addons';
 import { formatPrice } from '../lib/shopify';
 import { NO_DISCOUNT, createShopifyCart, getDeliveryFee } from '../lib/account';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
+import { addOnsOf } from '../lib/columns';
+import { addOnColumns } from '../lib/pages';
 import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
@@ -171,6 +174,7 @@ export default function CartScreen() {
   const sections = useAppConfig().config.pages.cart.map(s =>
     s.type === 'part' && s.part === 'coupon' && discountCode ? { ...s, enabled: true } : s,
   );
+  const addOnLook = addOnsOf(width - scale(16) * 2, addOnColumns(sections), 1, moderateScale);
 
   // Totals derive from the shared cart; subtotal/itemCount come from context.
   const total = subtotal - discount + (deliveryFee ?? 0);
@@ -263,17 +267,17 @@ export default function CartScreen() {
                     key={addOnGroup?.handle}
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.addOnsContainer}
+                    contentContainerStyle={{ gap: addOnLook.gap }}
                   >
                     {addOnGroup?.items.map(addon => (
-                      <View key={addon.id} style={styles.addOnCard}>
+                      <View key={addon.id} style={[styles.addOnCard, addOnLook.card]}>
                         <Image
                           source={{ uri: addon.image }}
                           style={styles.addOnImage}
                           resizeMode="cover"
                         />
-                        <Text style={styles.addOnName} numberOfLines={2}>{addon.name}</Text>
-                        <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={styles.addOnPrice} />
+                        <AddOnName name={addon.name} fit={addOnLook.fitName} style={styles.addOnName} />
+                        <Price variantId={addon.variantId} price={addon.price} currency={addon.currency} style={[styles.addOnPrice, addOnLook.price]} />
                         <View style={styles.addOnFooter}>
                           <TouchableOpacity
                             style={styles.addOnButton}
@@ -587,11 +591,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
   },
-  addOnsContainer: {
-    gap: scale(8),
-  },
   addOnCard: {
-    width: addOnWidth(width - scale(16) * 2, scale(8)),
     backgroundColor: '#FFFFFF',
     borderRadius: moderateScale(14),
     padding: scale(4),
