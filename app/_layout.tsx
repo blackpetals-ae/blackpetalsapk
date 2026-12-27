@@ -10,6 +10,7 @@ import { CartProvider } from '@/lib/cart';
 import { AuthProvider } from '@/lib/auth';
 import { AppConfigProvider } from '@/lib/appConfigContext';
 import { LanguageProvider } from '@/lib/language';
+import { WishlistProvider } from '@/lib/wishlist';
 import { UpdateGate } from '@/components/update-gate';
 
 export const unstable_settings = {
@@ -38,6 +39,7 @@ export default function RootLayout() {
     <AppConfigProvider>
     <AuthProvider>
     <CartProvider>
+    <WishlistProvider>
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="Splash" options={{ headerShown: false }} />
@@ -47,6 +49,7 @@ export default function RootLayout() {
         <Stack.Screen name="category" options={{ headerShown: false }} />
         <Stack.Screen name="collections" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="wishlist" options={{ headerShown: false }} />
         <Stack.Screen name="page" options={{ headerShown: false }} />
         <Stack.Screen name="productdetails" options={{ headerShown: false }} />
         <Stack.Screen name="myorders" options={{ headerShown: false }} />
@@ -61,6 +64,7 @@ export default function RootLayout() {
       <UpdateGate />
       <StatusBar style="auto" />
     </ThemeProvider>
+    </WishlistProvider>
     </CartProvider>
     </AuthProvider>
     </AppConfigProvider>

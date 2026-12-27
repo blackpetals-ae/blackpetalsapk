@@ -107,6 +107,7 @@ const SCREENS = [
   '/trackorder',
   '/orderreceipt',
   '/profile',
+  '/wishlist',
   '/updatelog',
 ];
 

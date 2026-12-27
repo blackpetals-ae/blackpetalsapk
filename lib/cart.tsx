@@ -35,6 +35,8 @@ export type CartItem = {
 type CartContextValue = {
   items: CartItem[];
   addItem: (item: Omit<CartItem, 'lineId'>) => void;
+  /** Adds the item unless the same one is already in the cart, so "Buy Now" twice doesn't order two. */
+  ensureItem: (item: Omit<CartItem, 'lineId'>) => void;
   removeItem: (lineId: string) => void;
   updateQuantity: (lineId: string, delta: number) => void;
   clear: () => void;
@@ -97,6 +99,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const ensureItem = useCallback((item: Omit<CartItem, 'lineId'>) => {
+    const lineId = makeLineId(item.productId, item.size, item.addOns, item.message);
+    setItems((prev) => (prev.some((i) => i.lineId === lineId) ? prev : [...prev, { ...item, lineId }]));
+  }, []);
+
   const removeItem = useCallback((lineId: string) => {
     setItems((prev) => prev.filter((i) => i.lineId !== lineId));
   }, []);
@@ -138,10 +145,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      items, addItem, removeItem, updateQuantity, clear, discountCode, setDiscountCode,
+      items, addItem, ensureItem, removeItem, updateQuantity, clear, discountCode, setDiscountCode,
       lineUnitPrice, lineTotal, subtotal, itemCount, currency,
     }),
-    [items, addItem, removeItem, updateQuantity, clear, discountCode, lineUnitPrice, lineTotal, subtotal, itemCount, currency],
+    [items, addItem, ensureItem, removeItem, updateQuantity, clear, discountCode, lineUnitPrice, lineTotal, subtotal, itemCount, currency],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

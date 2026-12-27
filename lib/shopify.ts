@@ -280,6 +280,17 @@ async function fetchProductsByCollection(
   return edges.map((e: any) => mapProduct(e.node));
 }
 
+/** Products in the order asked for. Ones no longer in the store are left out. */
+export function getProductsByIds(ids: string[]): Promise<ShopifyProduct[]> {
+  return cached(`products:${ids.join()}`, async () => {
+    const data = await shopifyFetch<any>(
+      `query ProductsByIds($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { ${PRODUCT_FIELDS} } } }`,
+      { ids },
+    );
+    return data.nodes.filter((n: any) => n?.id).map(mapProduct);
+  });
+}
+
 export type ProductMedia =
   | { type: 'image'; url: string }
   | { type: 'video'; url: string; poster: string };

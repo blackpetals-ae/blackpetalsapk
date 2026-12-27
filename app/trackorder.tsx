@@ -13,15 +13,16 @@ const colors = { primary: '#d60407', background: '#fafafa', card: '#fff', text: 
 export default function TrackOrderScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { token } = useAuth();
+  // Opened from the menu there is no id, so the newest order is shown.
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { token, ready } = useAuth();
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!token) return;
     getOrders(token)
-      .then(list => setOrder(list.find(o => o.id === id) ?? null))
+      .then(list => setOrder((id ? list.find(o => o.id === id) : list[0]) ?? null))
       .finally(() => setLoading(false));
   }, [token, id]);
 
@@ -41,10 +42,20 @@ export default function TrackOrderScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      {loading ? (
+      {ready && !token ? (
+        <View style={[styles.center, { padding: 24, gap: 16 }]}>
+          <Text style={[styles.muted, { textAlign: 'center' }]}>{t('Sign in to see your orders and track deliveries.')}</Text>
+          <TouchableOpacity
+            style={[styles.btn, { paddingHorizontal: 32 }]}
+            onPress={() => router.push({ pathname: '/signin', params: { next: '/trackorder' } })}
+          >
+            <Text style={styles.btnText}>{t('Sign in')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       ) : !order ? (
-        <View style={styles.center}><Text style={styles.muted}>{t('Order not found.')}</Text></View>
+        <View style={styles.center}><Text style={styles.muted}>{t(id ? 'Order not found.' : 'No orders yet.')}</Text></View>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
           <View style={styles.card}>

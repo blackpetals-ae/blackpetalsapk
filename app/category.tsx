@@ -26,6 +26,7 @@ import {
   formatPrice,
   type ShopifyProduct,
 } from '../lib/shopify';
+import { useWishlist } from '../lib/wishlist';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
 import { useLanguage } from '../lib/language';
@@ -57,7 +58,7 @@ const colors = {
 export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('all');
-  const [favorites, setFavorites] = useState<string[]>([]);
+  const wishlist = useWishlist();
   const tabScrollRef = useRef<ScrollView>(null);
 
   // Live Shopify products
@@ -124,14 +125,6 @@ export default function CategoryScreen() {
       mounted = false;
     };
   }, [collectionHandle, refreshCount]);
-
-  const toggleFavorite = (productId: string) => {
-    setFavorites(prev =>
-      prev.includes(productId)
-        ? prev.filter(id => id !== productId)
-        : [...prev, productId]
-    );
-  };
 
   // Tab selection is handled by loading that collection.
   const filteredProducts = applyFilters(searchProducts(products, searchText), filters);
@@ -324,10 +317,11 @@ export default function CategoryScreen() {
                 {/* Wishlist Button */}
                 <TouchableOpacity
                   style={styles.wishlistButton}
-                  onPress={() => toggleFavorite(product.id)}
+                  accessibilityLabel={t('Wishlist')}
+                  onPress={() => wishlist.toggle(product.id)}
                 >
                   <MaterialIcons
-                    name={favorites.includes(product.id) ? 'favorite' : 'favorite-border'}
+                    name={wishlist.has(product.id) ? 'favorite' : 'favorite-border'}
                     size={moderateScale(20)}
                     color="#FFFFFF"
                   />
@@ -377,7 +371,7 @@ export default function CategoryScreen() {
           <Text style={[styles.navLabel, styles.navLabelActive]}>{t('Categories')}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => router.push('/wishlist')}>
           <MaterialIcons name="favorite-border" size={moderateScale(24)} color={colors.textSecondary} />
           <Text style={styles.navLabel}>{t('Wishlist')}</Text>
         </TouchableOpacity>

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  type ScrollViewInstance,
   TextInput,
   type TextInputInstance,
   TouchableOpacity,
@@ -22,9 +23,10 @@ import { HomeSections } from '../../components/home/HomeSections';
 import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
+import { useAuth } from '../../lib/auth';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
-import { openLink, titleOf } from '../../lib/links';
+import { openLink, openUrl, supportUrls, titleOf } from '../../lib/links';
 import { useLanguage } from '../../lib/language';
 import { useNotices } from '../../lib/notices';
 import { getCollections, type ShopifyCollection } from '../../lib/shopify';
@@ -54,7 +56,6 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { config, ready, refreshCount } = useAppConfig();
   const refreshControl = usePullToRefresh();
-  const [activeTab, setActiveTab] = useState('home');
   const [searchText, setSearchText] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collections, setCollections] = useState<ShopifyCollection[]>([]);
@@ -76,6 +77,8 @@ export default function HomeScreen() {
 
   const { language, t, toggleLanguage } = useLanguage();
   const { hasNew } = useNotices();
+  const { customer, signOut } = useAuth();
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const search = (text: string) => {
     const q = text.trim();
@@ -137,6 +140,19 @@ export default function HomeScreen() {
     if (item.id !== 'home' && item.link.type !== 'none') setTimeout(() => open(item.link), 300);
   };
 
+  // Custom bouquets are agreed in a chat with the shop.
+  const askForCustomBouquet = () => {
+    const { whatsapp } = supportUrls(config.support);
+    if (whatsapp) openUrl(`${whatsapp}?text=${encodeURIComponent(t('Hello, I would like to order a custom bouquet.'))}`);
+    else open({ type: 'support' });
+  };
+
+  const signInOrOut = async () => {
+    closeDrawer();
+    if (customer) await signOut();
+    router.push('/signin');
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
@@ -184,6 +200,7 @@ export default function HomeScreen() {
 
       {/* Main Content */}
       <ScrollView
+        ref={scroll}
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
@@ -245,31 +262,31 @@ export default function HomeScreen() {
         <View style={styles.bottomNavContainer}>
           <TouchableOpacity
             style={styles.navItem}
-            onPress={() => setActiveTab('home')}
+            onPress={() => scroll.current?.scrollTo({ y: 0 })}
           >
             <MaterialIcons
               name="home"
               size={moderateScale(28)}
-              color={activeTab === 'home' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+              color={colors.primary}
             />
-            <Text style={[styles.navLabel, activeTab === 'home' && styles.navLabelActive]}>{t('Home')}</Text>
+            <Text style={[styles.navLabel, styles.navLabelActive]}>{t('Home')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.navItem}
-            onPress={() => setActiveTab('catalog')}
+            onPress={() => router.push('/category')}
           >
             <MaterialIcons
               name="category"
               size={moderateScale(28)}
-              color={activeTab === 'catalog' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+              color="rgba(158, 71, 118, 0.5)"
             />
-            <Text style={[styles.navLabel, activeTab === 'catalog' && styles.navLabelActive]}>{t('Catalog')}</Text>
+            <Text style={styles.navLabel}>{t('Catalog')}</Text>
           </TouchableOpacity>
 
           {/* Central Action Button */}
           <View style={styles.centralButtonContainer}>
-            <TouchableOpacity style={styles.centralButton}>
+            <TouchableOpacity style={styles.centralButton} accessibilityLabel={t('Custom Bouquet')} onPress={askForCustomBouquet}>
               <MaterialIcons name="add-circle" size={moderateScale(36)} color="#FFFFFF" />
             </TouchableOpacity>
             <Text style={styles.centralButtonLabel}>{t('Custom')}</Text>
@@ -282,9 +299,9 @@ export default function HomeScreen() {
             <MaterialIcons
               name="receipt-long"
               size={moderateScale(28)}
-              color={activeTab === 'orders' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+              color="rgba(158, 71, 118, 0.5)"
             />
-            <Text style={[styles.navLabel, activeTab === 'orders' && styles.navLabelActive]}>{t('Orders')}</Text>
+            <Text style={styles.navLabel}>{t('Orders')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -294,9 +311,9 @@ export default function HomeScreen() {
             <MaterialIcons
               name="person"
               size={moderateScale(28)}
-              color={activeTab === 'profile' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+              color="rgba(158, 71, 118, 0.5)"
             />
-            <Text style={[styles.navLabel, activeTab === 'profile' && styles.navLabelActive]}>{t('Profile')}</Text>
+            <Text style={styles.navLabel}>{t('Profile')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -362,9 +379,9 @@ export default function HomeScreen() {
 
             {/* Drawer Footer */}
             <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + verticalScale(16) }]}>
-              <TouchableOpacity style={styles.logoutButton}>
-                <MaterialIcons name="logout" size={moderateScale(20)} color={colors.primary} />
-                <Text style={styles.logoutText}>{t('Sign Out')}</Text>
+              <TouchableOpacity style={styles.logoutButton} onPress={signInOrOut}>
+                <MaterialIcons name={customer ? 'logout' : 'login'} size={moderateScale(20)} color={colors.primary} />
+                <Text style={styles.logoutText}>{t(customer ? 'Sign Out' : 'Sign in')}</Text>
               </TouchableOpacity>
             </View>
           </Animated.View>
