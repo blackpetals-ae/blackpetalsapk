@@ -34,11 +34,8 @@ export const ARABIC: Record<string, string> = {
   Seasonal: 'المواسم',
   'See All': 'عرض الكل',
   'What our customers say': 'ماذا يقول عملاؤنا',
-  '{n} reviews': '{n} تقييم',
-  'Only 4 and 5 star reviews are shown, most relevant first. Google does not verify reviews.':
-    'تظهر فقط التقييمات من 4 و5 نجوم، والأكثر صلة أولًا. لا تتحقق Google من التقييمات.',
+  'Selected 4 and 5 star reviews from Google Maps.': 'تقييمات مختارة من 4 و5 نجوم من Google Maps.',
   'See all reviews on Google Maps': 'عرض كل التقييمات على Google Maps',
-  'Translated by Google': 'ترجمته Google',
   'Shop by Category': 'تسوق حسب القسم',
   'View items': 'عرض المنتجات',
   'Offers for you': 'عروض لك',

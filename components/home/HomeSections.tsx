@@ -26,7 +26,7 @@ import { getProductsByCollection, thumb, type ShopifyCollection, type ShopifyPro
 import { CollectionCard } from '../collection-card';
 import { Price } from '../price';
 import { iconName } from './icon-name';
-import { Reviews, useShopReviews } from './Reviews';
+import { Reviews } from './Reviews';
 
 const { width, height } = Dimensions.get('window');
 const scale = (size: number) => (width / 375) * size;
@@ -558,11 +558,10 @@ function Tiles({ section, look, collections, onOpen }: SectionProps & { section:
 }
 
 function GoogleReviews({ section, look }: SectionProps & { section: SectionOf<'reviews'> }) {
-  const shop = useShopReviews(section.placeId);
-  if (!shop) return null;
+  if (!section.items.length) return null;
   return (
     <Block title={section.title} look={look}>
-      <Reviews shop={shop} textColor={look.textColor} radius={look.radius} scale={moderateScale} />
+      <Reviews items={section.items} url={section.url} textColor={look.textColor} radius={look.radius} scale={moderateScale} />
     </Block>
   );
 }

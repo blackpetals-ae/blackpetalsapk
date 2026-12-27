@@ -47,6 +47,8 @@ export type SectionStyle = {
 /** Width divided by height. */
 export const IMAGE_RATIOS = { strip: 3, wide: 16 / 9, square: 1, tall: 4 / 5 };
 
+export type Review = { id: string; author: string; rating: number; text: string };
+
 export type HomeSection = { id: string; enabled: boolean; style: SectionStyle } & (
   | { type: 'announcement'; text: string; color: string; link: AppLink }
   | { type: 'slider'; autoplay: boolean; slides: Slide[] }
@@ -60,7 +62,7 @@ export type HomeSection = { id: string; enabled: boolean; style: SectionStyle } 
   | { type: 'countdown'; title: string; endsAt: number; color: string; link: AppLink }
   | { type: 'tiles'; title: string; layout: 'row' | 'grid'; columns: number; items: CategoryCard[] }
   | { type: 'spacer'; height: number; line: boolean }
-  | { type: 'reviews'; title: string; placeId: string }
+  | { type: 'reviews'; title: string; url: string; items: Review[] }
 );
 
 export const DEFAULT_BANNER_IMAGE =
@@ -246,7 +248,17 @@ export function parseSection(o: Record<string, unknown>, i: number): HomeSection
     case 'spacer':
       return { ...base, type: o.type, height: int(o.height, 24, 8, 120), line: bool(o.line, false) };
     case 'reviews':
-      return { ...base, type: o.type, title: str(o.title), placeId: str(o.placeId) };
+      return {
+        ...base,
+        type: o.type,
+        title: str(o.title),
+        url: https(o.url),
+        items: list(o.items, [], (r, n) => {
+          const review = { id: str(r.id) || `review-${n}`, author: str(r.author), rating: int(r.rating, 0, 0, 5), text: str(r.text, '', 1000) };
+          // The app says it shows 4 and 5 star reviews.
+          return review.author && review.text && review.rating >= 4 ? review : null;
+        }),
+      };
     default:
       // A section type from a newer Studio than this app.
       return null;
