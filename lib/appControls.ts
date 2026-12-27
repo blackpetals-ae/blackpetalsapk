@@ -82,6 +82,11 @@ export type AppControls = {
     /** On a standard phone; scales with the screen like everything else. */
     searchHeight: number;
   };
+  /** The menu that slides in; its items are in `menu`. */
+  sideMenu: {
+    /** Empty means the app's red. */
+    color: string;
+  };
 };
 
 const screen = (value: string): AppLink => ({ type: 'screen', value });
@@ -206,6 +211,7 @@ export const DEFAULT_CONTROLS: AppControls = {
   },
   buttons: parseButtons(null),
   homeTop: { titleColor: '', searchHeight: 56 },
+  sideMenu: { color: '' },
 };
 
 // The Studio saves every setting at once, including ones nobody touched. These two of
@@ -329,5 +335,6 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
       titleColor: color(homeTop.titleColor, d.homeTop.titleColor),
       searchHeight: int(homeTop.searchHeight, d.homeTop.searchHeight, 40, 72),
     },
+    sideMenu: { color: color(obj(saved.sideMenu).color, d.sideMenu.color) },
   };
 }
