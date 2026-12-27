@@ -31,7 +31,8 @@ import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
 import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
-import { NO_FILTERS, applyFilters, countFilters, searchProducts } from '../lib/search';
+import { useSalePrice } from '../lib/sales';
+import { NO_FILTERS, applyFilters, countFilters, searchProducts, usesPrices } from '../lib/search';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width, height } = Dimensions.get('window');
@@ -130,7 +131,8 @@ export default function CategoryScreen() {
   }, [collectionHandle, refreshCount]);
 
   // Tab selection is handled by loading that collection.
-  const filteredProducts = applyFilters(searchProducts(products, searchText), filters);
+  const salePrice = useSalePrice(usesPrices(filters) ? products.map(p => p.variantId) : []);
+  const filteredProducts = applyFilters(searchProducts(products, searchText), filters, p => salePrice(p.variantId, p.price));
 
   // Sections added in the App Studio go above and below the products.
   const sections = useAppConfig().config.pages.category;

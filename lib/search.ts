@@ -71,11 +71,19 @@ export function searchProducts(products: ShopifyProduct[], query: string): Shopi
   return byName.length ? byName : find(p => `${p.name} ${p.description}`);
 }
 
-export function applyFilters(products: ShopifyProduct[], { sort, price, inStock }: Filters): ShopifyProduct[] {
+/** Whether these filters need to know what every product costs. */
+export const usesPrices = (f: Filters) => f.price !== 'any' || f.sort === 'low' || f.sort === 'high';
+
+/** `pays` gives what the customer pays for a product, after discounts. */
+export function applyFilters(
+  products: ShopifyProduct[],
+  { sort, price, inStock }: Filters,
+  pays: (p: ShopifyProduct) => number,
+): ShopifyProduct[] {
   const band = PRICES.find(p => p.id === price) ?? PRICES[0];
-  const out = products.filter(p => p.price >= band.min && p.price < band.max && (!inStock || p.available));
-  if (sort === 'low') out.sort((a, b) => a.price - b.price);
-  if (sort === 'high') out.sort((a, b) => b.price - a.price);
+  const out = products.filter(p => pays(p) >= band.min && pays(p) < band.max && (!inStock || p.available));
+  if (sort === 'low') out.sort((a, b) => pays(a) - pays(b));
+  if (sort === 'high') out.sort((a, b) => pays(b) - pays(a));
   if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
