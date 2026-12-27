@@ -21,6 +21,8 @@ export const ARABIC: Record<string, string> = {
   'Track my Order': 'تتبع طلبي',
   'Order Receipt': 'إيصال الطلب',
   Wishlist: 'المفضلة',
+  'Photo {n}': 'صورة {n}',
+  'Video {n}': 'فيديو {n}',
   Settings: 'الإعدادات',
   'Help & Support': 'المساعدة والدعم',
   NEW: 'جديد',
