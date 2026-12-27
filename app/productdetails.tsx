@@ -13,6 +13,7 @@ import {
   Image,
   FlatList,
   Linking,
+  Share,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -26,6 +27,7 @@ import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 import { formatPrice, getProductDetails, type ProductMedia, type ShopifyProduct } from '../lib/shopify';
 
@@ -56,6 +58,7 @@ const colors = {
 
 export default function ProductDetailsScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const params = useLocalSearchParams();
   
   // Product data comes entirely from the Shopify-backed screen that navigated
@@ -154,6 +157,13 @@ export default function ProductDetailsScreen() {
     router.back();
   };
 
+  const handleShare = () => {
+    const page = current?.handle ? `products/${current.handle}` : '';
+    Share.share({ message: `${product.name} https://blackpetals.ae/${page}` }).catch(err =>
+      console.warn('[share] failed:', String(err)),
+    );
+  };
+
   const handleAddToCart = () => {
     if (!hasPrice) return;
     addItem({
@@ -224,7 +234,7 @@ export default function ProductDetailsScreen() {
                 <MaterialIcons name="arrow-back" size={moderateScale(24)} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={styles.topNavRight}>
-                <TouchableOpacity style={styles.glassButton}>
+                <TouchableOpacity style={styles.glassButton} accessibilityLabel={t('Share')} onPress={handleShare}>
                   <MaterialIcons name="share" size={moderateScale(24)} color="#FFFFFF" />
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -268,18 +278,18 @@ export default function ProductDetailsScreen() {
                       <View style={styles.ratingRow}>
                         <MaterialIcons name="star" size={moderateScale(16)} color={colors.primary} />
                         <Text style={styles.ratingText}>{product.rating}</Text>
-                        <Text style={styles.reviewsText}>({product.reviews} Reviews)</Text>
+                        <Text style={styles.reviewsText}>({t('{n} Reviews', { n: product.reviews })})</Text>
                       </View>
                     )}
                   </View>
                   <View style={styles.priceContainer}>
                     <Text style={styles.priceText}>
-                      {hasPrice ? formatPrice(totalPrice, product.currency) : 'Price unavailable'}
+                      {hasPrice ? formatPrice(totalPrice, product.currency) : t('Price unavailable')}
                     </Text>
                     {/* The label is only a promise the shop keeps, so a real fee is always shown as such. */}
                     {deliveryFee !== null && !!settings.shippingLabel && (
                       <Text style={styles.shippingText}>
-                        {deliveryFee === 0 ? settings.shippingLabel : `+ ${formatPrice(deliveryFee, product.currency)} DELIVERY`}
+                        {deliveryFee === 0 ? t(settings.shippingLabel) : `+ ${formatPrice(deliveryFee, product.currency)} ${t('DELIVERY')}`}
                       </Text>
                     )}
                   </View>
@@ -291,9 +301,9 @@ export default function ProductDetailsScreen() {
               addOns: addOnsEnabled && (
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>{settings.addOnsTitle}</Text>
+                    <Text style={styles.sectionTitle}>{t(settings.addOnsTitle)}</Text>
                     <TouchableOpacity>
-                      <Text style={styles.viewAllText}>View All</Text>
+                      <Text style={styles.viewAllText}>{t('View All')}</Text>
                     </TouchableOpacity>
                   </View>
                   <ScrollView
@@ -332,10 +342,10 @@ export default function ProductDetailsScreen() {
               ),
               message: settings.messageEnabled && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>PERSONAL MESSAGE</Text>
+                  <Text style={styles.sectionTitle}>{t('PERSONAL MESSAGE')}</Text>
                   <TextInput
                     style={styles.messageInput}
-                    placeholder="Type your message here..."
+                    placeholder={t('Type your message here...')}
                     placeholderTextColor="#9ca3af"
                     value={personalMessage}
                     maxLength={settings.messageMaxLength}
@@ -355,11 +365,11 @@ export default function ProductDetailsScreen() {
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + verticalScale(16) }]}>
         <View style={styles.bottomBarContent}>
           <TouchableOpacity style={styles.buyNowButton}>
-            <Text style={styles.buyNowText}>Buy Now</Text>
+            <Text style={styles.buyNowText}>{t('Buy Now')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.addToCartButton} disabled={!hasPrice} onPress={handleAddToCart}>
             <MaterialIcons name="shopping-bag" size={moderateScale(20)} color="#FFFFFF" />
-            <Text style={styles.addToCartText}>Add to Cart</Text>
+            <Text style={styles.addToCartText}>{t('Add to Cart')}</Text>
           </TouchableOpacity>
         </View>
       </View>

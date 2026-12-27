@@ -6,12 +6,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../lib/auth';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
 import { CLIENT_ID } from '../lib/customerAuth';
 
 const primary = '#d60407';
 
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const { signIn } = useAuth();
   const { brand } = useAppConfig().config;
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -36,17 +38,18 @@ export default function SignInScreen() {
       <View style={styles.logo}>
         <MaterialCommunityIcons name="flower-tulip" size={56} color={primary} />
         <Text style={styles.brand}>{brand.appName}</Text>
-        <Text style={styles.tagline}>{brand.signinTagline}</Text>
+        <Text style={styles.tagline}>{t(brand.signinTagline)}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.title}>Sign in or create account</Text>
+        <Text style={styles.title}>{t('Sign in or create account')}</Text>
         <Text style={styles.sub}>
-          Enter your email on the next screen and Shopify will send you a one-time code. No password to remember. New
-          here? Your account is created automatically.
+          {t(
+            'Enter your email on the next screen and Shopify will send you a one-time code. No password to remember. New here? Your account is created automatically.',
+          )}
         </Text>
 
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!error && <Text style={styles.error}>{t(error)}</Text>}
         {!CLIENT_ID && (
           <Text style={styles.error}>Login isn't configured in this build yet (missing client ID).</Text>
         )}
@@ -58,7 +61,7 @@ export default function SignInScreen() {
             ) : (
               <>
                 <MaterialIcons name="mail-outline" size={22} color="#fff" />
-                <Text style={styles.btnText}>Continue with email</Text>
+                <Text style={styles.btnText}>{t('Continue with email')}</Text>
               </>
             )}
           </LinearGradient>
@@ -66,7 +69,7 @@ export default function SignInScreen() {
       </View>
 
       <TouchableOpacity style={{ alignItems: 'center', padding: 12 }} onPress={() => router.replace('/(tabs)')}>
-        <Text style={{ color: '#6b6b6b' }}>Browse as guest</Text>
+        <Text style={{ color: '#6b6b6b' }}>{t('Browse as guest')}</Text>
       </TouchableOpacity>
     </View>
   );

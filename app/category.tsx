@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import { FilterSheet } from '../components/filter-sheet';
 import { PageSections } from '../components/page-sections';
 import {
   getAllProducts,
@@ -27,6 +28,8 @@ import {
 } from '../lib/shopify';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
+import { useLanguage } from '../lib/language';
+import { NO_FILTERS, applyFilters, countFilters, searchProducts } from '../lib/search';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
 
 const { width, height } = Dimensions.get('window');
@@ -55,8 +58,6 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('all');
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [showSearch, setShowSearch] = useState(false);
-  const [searchText, setSearchText] = useState('');
   const tabScrollRef = useRef<ScrollView>(null);
 
   // Live Shopify products
@@ -64,8 +65,21 @@ export default function CategoryScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // When opened from a collection card we get its handle + title.
-  const { handle, name } = useLocalSearchParams<{ handle?: string; name?: string }>();
+  // When opened from a collection card we get its handle + title. The home screen's
+  // search box gives `q`, and its filter button gives `filter`.
+  const { handle, name, q, filter } = useLocalSearchParams<{ handle?: string; name?: string; q?: string; filter?: string }>();
+  const { t, toggleLanguage } = useLanguage();
+  const [showSearch, setShowSearch] = useState(!!q);
+  const [searchText, setSearchText] = useState(q ?? '');
+  const [showFilters, setShowFilters] = useState(!!filter);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const filterCount = countFilters(filters);
+
+  const toggleSearch = () => {
+    // A hidden search must not go on hiding products.
+    if (showSearch) setSearchText('');
+    setShowSearch(!showSearch);
+  };
 
   // Tabs (All + Shopify collections) are only used when no specific collection was opened.
   const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
@@ -119,13 +133,8 @@ export default function CategoryScreen() {
     );
   };
 
-  const filteredProducts = products.filter(product => {
-    const matchesCategory = true; // tab selection is handled by loading that collection
-    const matchesSearch = product.name
-      .toLowerCase()
-      .includes(searchText.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // Tab selection is handled by loading that collection.
+  const filteredProducts = applyFilters(searchProducts(products, searchText), filters);
 
   // Sections added in the App Studio go above and below the products.
   const sections = useAppConfig().config.pages.category;
@@ -184,16 +193,21 @@ export default function CategoryScreen() {
             <MaterialIcons name="arrow-back-ios" size={moderateScale(24)} color={colors.text} />
           </TouchableOpacity>
           
-          <Text style={styles.headerTitle} numberOfLines={1}>{name || 'Categories'}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>{t(name || (q ? 'Search' : 'Categories'))}</Text>
           
           <View style={styles.headerRight}>
             <TouchableOpacity 
               style={styles.headerIconButton}
-              onPress={() => setShowSearch(!showSearch)}
+              accessibilityLabel={t('Search')}
+              onPress={toggleSearch}
             >
               <MaterialIcons name="search" size={moderateScale(24)} color={colors.text} />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerIconButton}>
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              accessibilityLabel={t('Change language')}
+              onPress={toggleLanguage}
+            >
               <MaterialIcons name="language" size={moderateScale(24)} color={colors.text} />
             </TouchableOpacity>
           </View>
@@ -205,11 +219,12 @@ export default function CategoryScreen() {
             <MaterialIcons name="search" size={moderateScale(20)} color={colors.textSecondary} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search products..."
+              placeholder={t('Search products...')}
               placeholderTextColor={colors.textSecondary}
               value={searchText}
               onChangeText={setSearchText}
-              autoFocus
+              returnKeyType="search"
+              autoFocus={!q}
             />
             {searchText.length > 0 && (
               <TouchableOpacity onPress={() => setSearchText('')}>
@@ -243,7 +258,7 @@ export default function CategoryScreen() {
                     activeTab === tab.id && styles.tabTextActive,
                   ]}
                 >
-                  {tab.name}
+                  {t(tab.name)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -276,17 +291,17 @@ export default function CategoryScreen() {
           loading ? (
             <View style={styles.stateContainer}>
               <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={styles.stateText}>Loading flowers…</Text>
+              <Text style={styles.stateText}>{t('Loading flowers…')}</Text>
             </View>
           ) : error ? (
             <View style={styles.stateContainer}>
               <MaterialIcons name="error-outline" size={moderateScale(40)} color={colors.primary} />
-              <Text style={styles.stateText}>{error}</Text>
+              <Text style={styles.stateText}>{t(error)}</Text>
             </View>
           ) : (
             <View style={styles.stateContainer}>
               <MaterialIcons name="local-florist" size={moderateScale(40)} color={colors.textSecondary} />
-              <Text style={styles.stateText}>No products found</Text>
+              <Text style={styles.stateText}>{t('No products found')}</Text>
             </View>
           )
         }
@@ -335,31 +350,41 @@ export default function CategoryScreen() {
       />
 
       {/* Floating Filter Button */}
-      <TouchableOpacity style={[styles.filterFab, { bottom: insets.bottom + verticalScale(90) }]}>
+      <TouchableOpacity
+        style={[styles.filterFab, { bottom: insets.bottom + verticalScale(90) }]}
+        onPress={() => setShowFilters(true)}
+      >
         <MaterialIcons name="tune" size={moderateScale(24)} color="#FFFFFF" />
-        <Text style={styles.filterFabText}>Filter</Text>
+        <Text style={styles.filterFabText}>{t('Filter')}{filterCount > 0 ? ` (${filterCount})` : ''}</Text>
       </TouchableOpacity>
+      <FilterSheet
+        visible={showFilters}
+        filters={filters}
+        count={loading || error ? null : filteredProducts.length}
+        onChange={setFilters}
+        onClose={() => setShowFilters(false)}
+      />
 
       {/* Bottom Navigation */}
       <View style={[styles.bottomNav, { paddingBottom: insets.bottom + verticalScale(8) }]}>
         <TouchableOpacity style={styles.navItem} onPress={handleGoBack}>
           <MaterialIcons name="home" size={moderateScale(24)} color={colors.textSecondary} />
-          <Text style={styles.navLabel}>Home</Text>
+          <Text style={styles.navLabel}>{t('Home')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem}>
           <MaterialIcons name="grid-view" size={moderateScale(24)} color={colors.primary} />
-          <Text style={[styles.navLabel, styles.navLabelActive]}>Categories</Text>
+          <Text style={[styles.navLabel, styles.navLabelActive]}>{t('Categories')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem}>
           <MaterialIcons name="favorite-border" size={moderateScale(24)} color={colors.textSecondary} />
-          <Text style={styles.navLabel}>Wishlist</Text>
+          <Text style={styles.navLabel}>{t('Wishlist')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem} onPress={() => router.push('/profile')}>
           <MaterialIcons name="person-outline" size={moderateScale(24)} color={colors.textSecondary} />
-          <Text style={styles.navLabel}>Profile</Text>
+          <Text style={styles.navLabel}>{t('Profile')}</Text>
         </TouchableOpacity>
       </View>
     </View>

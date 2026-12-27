@@ -19,6 +19,7 @@ import { router } from 'expo-router';
 import { collectionName, type AppConfig } from '../../lib/appConfig';
 import { useAppConfig } from '../../lib/appConfigContext';
 import { IMAGE_RATIOS, isLive, type AppLink, type CategoryCard, type HomeSection, type SectionStyle, type Slide } from '../../lib/homeLayout';
+import { useLanguage } from '../../lib/language';
 import { openVideo } from '../../lib/links';
 import { formatPrice, getProductsByCollection, thumb, type ShopifyCollection, type ShopifyProduct } from '../../lib/shopify';
 import { iconName } from './icon-name';
@@ -124,17 +125,18 @@ const titleStyle = (look: Look, size: number) => ({
 });
 
 function Block({ title, look, onSeeAll, children }: { title: string; look: Look; onSeeAll?: () => void; children: React.ReactNode }) {
+  const { t } = useLanguage();
   if (!title) return <Frame look={look}>{children}</Frame>;
   return (
     <Frame look={look}>
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleContainer}>
           <View style={styles.sectionDot} />
-          <Text style={[styles.sectionTitle, titleStyle(look, 20)]}>{title}</Text>
+          <Text style={[styles.sectionTitle, titleStyle(look, 20)]}>{t(title)}</Text>
         </View>
         {onSeeAll && (
           <TouchableOpacity onPress={onSeeAll}>
-            <Text style={styles.seeAllText}>See All</Text>
+            <Text style={styles.seeAllText}>{t('See All')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -152,6 +154,7 @@ function Row({ children }: { children: React.ReactNode }) {
 }
 
 function Announcement({ section, look, onOpen }: SectionProps & { section: SectionOf<'announcement'> }) {
+  const { t } = useLanguage();
   if (!section.text) return null;
   const color = look.textColor || '#FFFFFF';
   return (
@@ -162,7 +165,7 @@ function Announcement({ section, look, onOpen }: SectionProps & { section: Secti
       onPress={() => onOpen(section.link)}
     >
       <MaterialIcons name="local-offer" size={moderateScale(16)} color={color} />
-      <Text style={[styles.announcementText, { color }]}>{section.text}</Text>
+      <Text style={[styles.announcementText, { color }]}>{t(section.text)}</Text>
     </TouchableOpacity>
   );
 }
@@ -212,20 +215,21 @@ function Slider({ section, look, onOpen }: SectionProps & { section: SectionOf<'
 }
 
 function Banner({ slide, look, onOpen }: { slide: Slide; look: Look; onOpen: Props['onOpen'] }) {
+  const { t } = useLanguage();
   return (
     <TouchableOpacity activeOpacity={0.95} disabled={slide.link.type === 'none'} onPress={() => onOpen(slide.link)}>
       <ImageBackground source={{ uri: thumb(slide.image, 1000) }} style={[styles.banner, { width: look.width }]} imageStyle={{ borderRadius: look.radius }}>
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.7)']} style={styles.bannerGradient}>
           {!!slide.badge && (
             <View style={styles.offerBadge}>
-              <Text style={styles.offerBadgeText}>{slide.badge}</Text>
+              <Text style={styles.offerBadgeText}>{t(slide.badge)}</Text>
             </View>
           )}
-          {!!slide.title && <Text style={[styles.bannerTitle, { fontSize: moderateScale(28) * look.titleScale }]}>{slide.title}</Text>}
-          {!!slide.subtitle && <Text style={styles.bannerSubtitle}>{slide.subtitle}</Text>}
+          {!!slide.title && <Text style={[styles.bannerTitle, { fontSize: moderateScale(28) * look.titleScale }]}>{t(slide.title)}</Text>}
+          {!!slide.subtitle && <Text style={styles.bannerSubtitle}>{t(slide.subtitle)}</Text>}
           {!!slide.button && (
             <View style={styles.shopNowButton}>
-              <Text style={styles.shopNowText}>{slide.button}</Text>
+              <Text style={styles.shopNowText}>{t(slide.button)}</Text>
             </View>
           )}
         </LinearGradient>
@@ -235,6 +239,7 @@ function Banner({ slide, look, onOpen }: { slide: Slide; look: Look; onOpen: Pro
 }
 
 function QuickActions({ config, look, onOpen }: SectionProps) {
+  const { t } = useLanguage();
   // A button that opens nothing looks broken, so it waits until it has a link.
   const actions = config.quickActions.filter(action => action.enabled && action.link.type !== 'none');
   if (!actions.length) return null;
@@ -251,8 +256,8 @@ function QuickActions({ config, look, onOpen }: SectionProps) {
             >
               <MaterialIcons name={iconName(action.icon)} size={moderateScale(28)} color="#FFFFFF" />
               <View>
-                <Text style={styles.quickActionText}>{action.label}</Text>
-                {!!action.subtitle && <Text style={styles.quickActionSubtext}>{action.subtitle}</Text>}
+                <Text style={styles.quickActionText}>{t(action.label)}</Text>
+                {!!action.subtitle && <Text style={styles.quickActionSubtext}>{t(action.subtitle)}</Text>}
               </View>
             </LinearGradient>
           </TouchableOpacity>
@@ -293,6 +298,7 @@ function cardImage({ image, link }: CategoryCard, collections: ShopifyCollection
 }
 
 function Categories({ section, look, config, collections, onOpen }: SectionProps & { section: SectionOf<'categories'> }) {
+  const { t } = useLanguage();
   const cards =
     section.source === 'custom'
       ? section.items.map(card => ({ ...card, image: cardImage(card, collections) }))
@@ -329,8 +335,8 @@ function Categories({ section, look, config, collections, onOpen }: SectionProps
               imageStyle={{ borderRadius: look.radius }}
             >
               <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.categoryGradient}>
-                <Text style={styles.categoryName}>{card.name}</Text>
-                {!!card.subtitle && <Text style={styles.categoryItems}>{card.subtitle}</Text>}
+                <Text style={styles.categoryName}>{t(card.name)}</Text>
+                {!!card.subtitle && <Text style={styles.categoryItems}>{t(card.subtitle)}</Text>}
               </LinearGradient>
             </ImageBackground>
           </TouchableOpacity>
@@ -341,6 +347,7 @@ function Categories({ section, look, config, collections, onOpen }: SectionProps
 }
 
 function Offers({ section, look, onOpen }: SectionProps & { section: SectionOf<'offers'> }) {
+  const { t } = useLanguage();
   const offers = section.items.filter(offer => isLive(offer));
   if (!offers.length) return null;
   return (
@@ -356,8 +363,8 @@ function Offers({ section, look, onOpen }: SectionProps & { section: SectionOf<'
           >
             <View style={styles.offerBody}>
               <View>
-                <Text style={styles.offerTitle} numberOfLines={2}>{offer.title}</Text>
-                {!!offer.subtitle && <Text style={styles.offerSubtitle} numberOfLines={1}>{offer.subtitle}</Text>}
+                <Text style={styles.offerTitle} numberOfLines={2}>{t(offer.title)}</Text>
+                {!!offer.subtitle && <Text style={styles.offerSubtitle} numberOfLines={1}>{t(offer.subtitle)}</Text>}
               </View>
               {!!offer.code && (
                 <View style={styles.offerCode}>
@@ -469,6 +476,7 @@ function Video({ section, look }: SectionProps & { section: SectionOf<'video'> }
 }
 
 function Countdown({ section, look, onOpen }: SectionProps & { section: SectionOf<'countdown'> }) {
+  const { t } = useLanguage();
   const [now, setNow] = useState(Date.now);
   const left = section.endsAt - now;
   const running = left > 0;
@@ -501,7 +509,7 @@ function Countdown({ section, look, onOpen }: SectionProps & { section: SectionO
         {units.map(([unit, n]) => (
           <View key={unit} style={styles.countdownUnit}>
             <Text style={[styles.countdownNumber, { color }]}>{String(n).padStart(2, '0')}</Text>
-            <Text style={[styles.countdownLabel, { color }]}>{unit}</Text>
+            <Text style={[styles.countdownLabel, { color }]}>{t(unit)}</Text>
           </View>
         ))}
       </View>
@@ -510,6 +518,7 @@ function Countdown({ section, look, onOpen }: SectionProps & { section: SectionO
 }
 
 function Tiles({ section, look, collections, onOpen }: SectionProps & { section: SectionOf<'tiles'> }) {
+  const { t } = useLanguage();
   if (!section.items.length) return null;
   const grid = section.layout === 'grid';
   const size = grid ? (look.width - scale(12) * 2) / 3 - 1 : moderateScale(84);
@@ -527,7 +536,7 @@ function Tiles({ section, look, collections, onOpen }: SectionProps & { section:
         style={[styles.tileImage, { width: size, height: size, borderRadius }]}
       />
       <Text style={[styles.tileName, !!look.textColor && { color: look.textColor }]} numberOfLines={2}>
-        {tile.name}
+        {t(tile.name)}
       </Text>
     </TouchableOpacity>
   ));

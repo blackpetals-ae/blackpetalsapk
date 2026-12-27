@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   Dimensions,
   Platform,
@@ -24,7 +25,10 @@ import { useAppConfig } from '../../lib/appConfigContext';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
 import { openLink, titleOf } from '../../lib/links';
+import { useLanguage } from '../../lib/language';
+import { useNotices } from '../../lib/notices';
 import { getCollections, type ShopifyCollection } from '../../lib/shopify';
+import { useVoiceSearch } from '../../lib/speech';
 
 
 const { width, height } = Dimensions.get('window');
@@ -69,6 +73,27 @@ export default function HomeScreen() {
       mounted = false;
     };
   }, [refreshCount]);
+
+  const { language, t, toggleLanguage } = useLanguage();
+  const { hasNew } = useNotices();
+
+  const search = (text: string) => {
+    const q = text.trim();
+    if (q) router.push({ pathname: '/category', params: { q } });
+    else searchInput.current?.focus();
+  };
+
+  const searchInput = useRef<TextInputInstance>(null);
+  const [searchHint, setSearchHint] = useState('');
+  const voice = useVoiceSearch(language, {
+    onText: setSearchText,
+    onDone: search,
+    onUnavailable: () => {
+      setSearchHint('Tap the microphone on your keyboard and speak.');
+      searchInput.current?.focus();
+    },
+    onProblem: setSearchHint,
+  });
 
   const open = (link: AppLink) => openLink(link, config.support, titleOf(config, collections));
 
@@ -116,7 +141,167 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       
-      {/* Drawer Menu */}
+      {/* Top Navigation Bar */}
+      <View style={[styles.header, { paddingTop: insets.top + verticalScale(8) }]}>
+        <View style={styles.headerContent}>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity style={styles.headerButton} accessibilityLabel={t('Menu')} onPress={openDrawer}>
+              <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
+            </TouchableOpacity>
+            <View style={styles.brandContainer}>
+              <Text style={styles.brandName} numberOfLines={2}>{config.brand.appName}</Text>
+              {!!config.brand.headerLocation && (
+                <View style={styles.locationContainer}>
+                  <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
+                  <Text style={styles.locationText}>{t(config.brand.headerLocation)}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              style={styles.langButton}
+              accessibilityLabel={language === 'en' ? 'التبديل إلى العربية' : 'Switch to English'}
+              onPress={toggleLanguage}
+            >
+              <Text style={styles.langText}>{language}</Text>
+              <MaterialIcons name="translate" size={moderateScale(16)} color={colors.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerButton}
+              accessibilityLabel={t('Notifications')}
+              onPress={() => router.push('/notifications')}
+            >
+              <MaterialIcons name="notifications" size={moderateScale(24)} color={colors.primary} />
+              {hasNew && <View style={styles.notificationDot} />}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.headerButton} accessibilityLabel={t('My Cart')} onPress={() => router.push('/cart')}>
+              <MaterialIcons name="shopping-cart" size={moderateScale(24)} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* Main Content */}
+      <ScrollView
+        refreshControl={refreshControl}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + verticalScale(100) },
+        ]}
+      >
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <View style={styles.searchInputContainer}>
+            <TouchableOpacity style={styles.searchIcon} hitSlop={10} accessibilityLabel={t('Search')} onPress={() => search(searchText)}>
+              <MaterialIcons name="search" size={moderateScale(24)} color={colors.primary} />
+            </TouchableOpacity>
+            <TextInput
+              ref={searchInput}
+              style={styles.searchInput}
+              placeholder={t(voice.listening ? 'Listening...' : 'Search flowers...')}
+              placeholderTextColor="#9ca3af"
+              value={searchText}
+              onChangeText={text => {
+                setSearchText(text);
+                setSearchHint('');
+              }}
+              returnKeyType="search"
+              onSubmitEditing={() => search(searchText)}
+            />
+            <TouchableOpacity
+              style={[styles.micButton, voice.listening && styles.micButtonActive]}
+              hitSlop={8}
+              accessibilityLabel={t(voice.listening ? 'Stop listening' : 'Search by voice')}
+              onPress={() => {
+                setSearchHint('');
+                voice.toggle();
+              }}
+            >
+              <MaterialIcons name="mic" size={moderateScale(24)} color={voice.listening ? '#FFFFFF' : colors.primary} />
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            style={styles.filterButton}
+            accessibilityLabel={t('Sort and filter')}
+            onPress={() => router.push({ pathname: '/category', params: { filter: '1', ...(searchText.trim() && { q: searchText.trim() }) } })}
+          >
+            <MaterialIcons name="tune" size={moderateScale(24)} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
+
+        {!!searchHint && <Text style={styles.searchHint}>{t(searchHint)}</Text>}
+
+        {ready ? (
+          <HomeSections sections={config.sections} config={config} collections={collections} onOpen={open} />
+        ) : (
+          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: verticalScale(60) }} />
+        )}
+      </ScrollView>
+
+      {/* Bottom Navigation */}
+      <View style={[styles.bottomNav, { paddingBottom: insets.bottom + verticalScale(8) }]}>
+        <View style={styles.bottomNavContainer}>
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('home')}
+          >
+            <MaterialIcons
+              name="home"
+              size={moderateScale(28)}
+              color={activeTab === 'home' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+            />
+            <Text style={[styles.navLabel, activeTab === 'home' && styles.navLabelActive]}>{t('Home')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('catalog')}
+          >
+            <MaterialIcons
+              name="category"
+              size={moderateScale(28)}
+              color={activeTab === 'catalog' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+            />
+            <Text style={[styles.navLabel, activeTab === 'catalog' && styles.navLabelActive]}>{t('Catalog')}</Text>
+          </TouchableOpacity>
+
+          {/* Central Action Button */}
+          <View style={styles.centralButtonContainer}>
+            <TouchableOpacity style={styles.centralButton}>
+              <MaterialIcons name="add-circle" size={moderateScale(36)} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.centralButtonLabel}>{t('Custom')}</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => router.push('/myorders')}
+          >
+            <MaterialIcons
+              name="receipt-long"
+              size={moderateScale(28)}
+              color={activeTab === 'orders' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+            />
+            <Text style={[styles.navLabel, activeTab === 'orders' && styles.navLabelActive]}>{t('Orders')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => router.push('/profile')}
+          >
+            <MaterialIcons
+              name="person"
+              size={moderateScale(28)}
+              color={activeTab === 'profile' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
+            />
+            <Text style={[styles.navLabel, activeTab === 'profile' && styles.navLabelActive]}>{t('Profile')}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Drawer Menu. Last, so it is drawn on top of the rest of the screen. */}
       {drawerOpen && (
         <View style={StyleSheet.absoluteFill}>
           <TouchableWithoutFeedback onPress={closeDrawer}>
@@ -139,7 +324,7 @@ export default function HomeScreen() {
                 <MaterialIcons name="local-florist" size={moderateScale(32)} color="#FFFFFF" />
               </View>
               <Text style={styles.drawerBrandName}>{config.brand.appName}</Text>
-              {!!config.brand.drawerTagline && <Text style={styles.drawerTagline}>{config.brand.drawerTagline}</Text>}
+              {!!config.brand.drawerTagline && <Text style={styles.drawerTagline}>{t(config.brand.drawerTagline)}</Text>}
             </View>
 
             {/* Menu Items */}
@@ -164,11 +349,11 @@ export default function HomeScreen() {
                       item.id === 'home' && styles.drawerMenuTextActive,
                     ]}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </Text>
                   {!!item.badge && (
                     <View style={styles.newBadge}>
-                      <Text style={styles.newBadgeText}>{item.badge}</Text>
+                      <Text style={styles.newBadgeText}>{t(item.badge)}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -179,142 +364,12 @@ export default function HomeScreen() {
             <View style={[styles.drawerFooter, { paddingBottom: insets.bottom + verticalScale(16) }]}>
               <TouchableOpacity style={styles.logoutButton}>
                 <MaterialIcons name="logout" size={moderateScale(20)} color={colors.primary} />
-                <Text style={styles.logoutText}>Sign Out</Text>
+                <Text style={styles.logoutText}>{t('Sign Out')}</Text>
               </TouchableOpacity>
             </View>
           </Animated.View>
         </View>
       )}
-      
-      {/* Top Navigation Bar */}
-      <View style={[styles.header, { paddingTop: insets.top + verticalScale(8) }]}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.headerButton} onPress={openDrawer}>
-              <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
-            </TouchableOpacity>
-            <View style={styles.brandContainer}>
-              <Text style={styles.brandName}>{config.brand.appName}</Text>
-              {!!config.brand.headerLocation && (
-                <View style={styles.locationContainer}>
-                  <MaterialIcons name="location-on" size={moderateScale(12)} color={colors.textSecondary} />
-                  <Text style={styles.locationText}>{config.brand.headerLocation}</Text>
-                </View>
-              )}
-            </View>
-          </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.langButton}>
-              <Text style={styles.langText}>EN</Text>
-              <MaterialIcons name="translate" size={moderateScale(16)} color={colors.primary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.headerButton}>
-              <MaterialIcons name="notifications" size={moderateScale(24)} color={colors.primary} />
-              <View style={styles.notificationDot} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.headerButton} onPress={() => router.push('/cart')}>
-              <MaterialIcons name="shopping-cart" size={moderateScale(24)} color={colors.primary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
-      {/* Main Content */}
-      <ScrollView
-        refreshControl={refreshControl}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + verticalScale(100) },
-        ]}
-      >
-        {/* Search Bar */}
-        <View style={styles.searchContainer}>
-          <View style={styles.searchInputContainer}>
-            <MaterialIcons name="search" size={moderateScale(24)} color={colors.primary} style={styles.searchIcon} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search flowers..."
-              placeholderTextColor="#9ca3af"
-              value={searchText}
-              onChangeText={setSearchText}
-            />
-            <TouchableOpacity>
-              <MaterialIcons name="mic" size={moderateScale(24)} color={colors.primary} />
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity style={styles.filterButton}>
-            <MaterialIcons name="tune" size={moderateScale(24)} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-
-        {ready ? (
-          <HomeSections sections={config.sections} config={config} collections={collections} onOpen={open} />
-        ) : (
-          <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: verticalScale(60) }} />
-        )}
-      </ScrollView>
-
-      {/* Bottom Navigation */}
-      <View style={[styles.bottomNav, { paddingBottom: insets.bottom + verticalScale(8) }]}>
-        <View style={styles.bottomNavContainer}>
-          <TouchableOpacity
-            style={styles.navItem}
-            onPress={() => setActiveTab('home')}
-          >
-            <MaterialIcons
-              name="home"
-              size={moderateScale(28)}
-              color={activeTab === 'home' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
-            />
-            <Text style={[styles.navLabel, activeTab === 'home' && styles.navLabelActive]}>Home</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.navItem}
-            onPress={() => setActiveTab('catalog')}
-          >
-            <MaterialIcons
-              name="category"
-              size={moderateScale(28)}
-              color={activeTab === 'catalog' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
-            />
-            <Text style={[styles.navLabel, activeTab === 'catalog' && styles.navLabelActive]}>Catalog</Text>
-          </TouchableOpacity>
-
-          {/* Central Action Button */}
-          <View style={styles.centralButtonContainer}>
-            <TouchableOpacity style={styles.centralButton}>
-              <MaterialIcons name="add-circle" size={moderateScale(36)} color="#FFFFFF" />
-            </TouchableOpacity>
-            <Text style={styles.centralButtonLabel}>Custom</Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.navItem}
-            onPress={() => router.push('/myorders')}
-          >
-            <MaterialIcons
-              name="receipt-long"
-              size={moderateScale(28)}
-              color={activeTab === 'orders' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
-            />
-            <Text style={[styles.navLabel, activeTab === 'orders' && styles.navLabelActive]}>Orders</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.navItem}
-            onPress={() => router.push('/profile')}
-          >
-            <MaterialIcons
-              name="person"
-              size={moderateScale(28)}
-              color={activeTab === 'profile' ? colors.primary : 'rgba(158, 71, 118, 0.5)'}
-            />
-            <Text style={[styles.navLabel, activeTab === 'profile' && styles.navLabelActive]}>Profile</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
     </View>
   );
 }
@@ -335,7 +390,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  // The shop name gives way, so the buttons on the right always fit.
   headerLeft: {
+    flex: 1,
+    marginRight: scale(8),
     flexDirection: 'row',
     alignItems: 'center',
     gap: scale(12),
@@ -360,10 +418,12 @@ const styles = StyleSheet.create({
     }),
   },
   brandContainer: {
+    flex: 1,
     gap: verticalScale(2),
   },
   brandName: {
-    fontSize: moderateScale(20),
+    fontSize: moderateScale(15),
+    lineHeight: moderateScale(18),
     fontWeight: '800',
     color: '#d60407',
   },
@@ -456,8 +516,25 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: moderateScale(16),
     color: '#1c0d15',
+  },
+  micButton: {
+    width: moderateScale(36),
+    height: moderateScale(36),
+    borderRadius: moderateScale(18),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micButtonActive: {
+    backgroundColor: '#d60407',
+  },
+  searchHint: {
+    fontSize: moderateScale(13),
+    color: '#6b6b6b',
+    marginTop: -verticalScale(8),
+    marginBottom: verticalScale(16),
   },
   filterButton: {
     width: moderateScale(56),
