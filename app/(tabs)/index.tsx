@@ -23,6 +23,7 @@ import { HomeSections } from '../../components/home/HomeSections';
 import { iconName } from '../../components/home/icon-name';
 import type { MenuItem } from '../../lib/appControls';
 import { useAppConfig } from '../../lib/appConfigContext';
+import { drawButton } from '../../lib/buttons';
 import { useAuth } from '../../lib/auth';
 import { usePullToRefresh } from '../../lib/usePullToRefresh';
 import type { AppLink } from '../../lib/homeLayout';
@@ -74,6 +75,18 @@ export default function HomeScreen() {
       mounted = false;
     };
   }, [refreshCount]);
+
+  const headerLook = drawButton(config.buttons.header);
+  const filterLook = drawButton(config.buttons.homeFilter);
+  const customLook = drawButton(config.buttons.custom);
+  const headerButton = [
+    styles.headerButton,
+    {
+      width: headerLook.px(moderateScale(40)),
+      height: headerLook.px(moderateScale(40)),
+      borderRadius: headerLook.radius(moderateScale(20)),
+    },
+  ];
 
   const { language, t, toggleLanguage } = useLanguage();
   const { hasNew } = useNotices();
@@ -161,8 +174,8 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + verticalScale(8) }]}>
         <View style={styles.headerContent}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity style={styles.headerButton} accessibilityLabel={t('Menu')} onPress={openDrawer}>
-              <MaterialIcons name="menu" size={moderateScale(24)} color={colors.primary} />
+            <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('Menu')} onPress={openDrawer}>
+              <MaterialIcons name="menu" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
             </TouchableOpacity>
             <View style={styles.brandContainer}>
               <Text style={styles.brandName} numberOfLines={2}>{config.brand.appName}</Text>
@@ -176,23 +189,31 @@ export default function HomeScreen() {
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity
-              style={styles.langButton}
+              style={[
+                styles.langButton,
+                {
+                  borderRadius: headerLook.radius(moderateScale(20)),
+                  paddingHorizontal: headerLook.px(scale(12)),
+                  paddingVertical: headerLook.px(verticalScale(6)),
+                },
+              ]}
+              hitSlop={{ top: 8, bottom: 8 }}
               accessibilityLabel={language === 'en' ? 'التبديل إلى العربية' : 'Switch to English'}
               onPress={toggleLanguage}
             >
-              <Text style={styles.langText}>{language}</Text>
-              <MaterialIcons name="translate" size={moderateScale(16)} color={colors.primary} />
+              <Text style={[styles.langText, { fontSize: headerLook.px(moderateScale(12)), color: headerLook.fill }]}>{language}</Text>
+              <MaterialIcons name="translate" size={headerLook.px(moderateScale(16))} color={headerLook.fill} />
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.headerButton}
+              style={headerButton} hitSlop={headerLook.touch(moderateScale(40))}
               accessibilityLabel={t('Notifications')}
               onPress={() => router.push('/notifications')}
             >
-              <MaterialIcons name="notifications" size={moderateScale(24)} color={colors.primary} />
+              <MaterialIcons name="notifications" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
               {hasNew && <View style={styles.notificationDot} />}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.headerButton} accessibilityLabel={t('My Cart')} onPress={() => router.push('/cart')}>
-              <MaterialIcons name="shopping-cart" size={moderateScale(24)} color={colors.primary} />
+            <TouchableOpacity style={headerButton} hitSlop={headerLook.touch(moderateScale(40))} accessibilityLabel={t('My Cart')} onPress={() => router.push('/cart')}>
+              <MaterialIcons name="shopping-cart" size={headerLook.px(moderateScale(24))} color={headerLook.fill} />
             </TouchableOpacity>
           </View>
         </View>
@@ -240,11 +261,21 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           <TouchableOpacity
-            style={styles.filterButton}
+            style={[
+              styles.filterButton,
+              {
+                width: filterLook.px(moderateScale(44)),
+                height: filterLook.px(moderateScale(44)),
+                borderRadius: filterLook.radius(moderateScale(22)),
+                backgroundColor: filterLook.fill,
+                ...filterLook.shadow,
+              },
+            ]}
+            hitSlop={filterLook.touch(moderateScale(44))}
             accessibilityLabel={t('Sort and filter')}
             onPress={() => router.push({ pathname: '/category', params: { filter: '1', ...(searchText.trim() && { q: searchText.trim() }) } })}
           >
-            <MaterialIcons name="tune" size={moderateScale(24)} color="#FFFFFF" />
+            <MaterialIcons name="tune" size={filterLook.px(moderateScale(20))} color={filterLook.ink} />
           </TouchableOpacity>
         </View>
 
@@ -285,9 +316,22 @@ export default function HomeScreen() {
           </TouchableOpacity>
 
           {/* Central Action Button */}
-          <View style={styles.centralButtonContainer}>
-            <TouchableOpacity style={styles.centralButton} accessibilityLabel={t('Custom Bouquet')} onPress={askForCustomBouquet}>
-              <MaterialIcons name="add-circle" size={moderateScale(36)} color="#FFFFFF" />
+          <View style={[styles.centralButtonContainer, { marginTop: -customLook.px(verticalScale(40)) }]}>
+            <TouchableOpacity
+              style={[
+                styles.centralButton,
+                {
+                  width: customLook.px(moderateScale(72)),
+                  height: customLook.px(moderateScale(72)),
+                  borderRadius: customLook.radius(moderateScale(36)),
+                  backgroundColor: customLook.fill,
+                  ...customLook.shadow,
+                },
+              ]}
+              accessibilityLabel={t('Custom Bouquet')}
+              onPress={askForCustomBouquet}
+            >
+              <MaterialIcons name="add-circle" size={customLook.px(moderateScale(36))} color={customLook.ink} />
             </TouchableOpacity>
             <Text style={styles.centralButtonLabel}>{t('Custom')}</Text>
           </View>
@@ -416,9 +460,6 @@ const styles = StyleSheet.create({
     gap: scale(12),
   },
   headerButton: {
-    width: moderateScale(40),
-    height: moderateScale(40),
-    borderRadius: moderateScale(20),
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -465,9 +506,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: moderateScale(20),
-    paddingHorizontal: scale(12),
-    paddingVertical: verticalScale(6),
     gap: scale(4),
     ...Platform.select({
       ios: {
@@ -482,9 +520,7 @@ const styles = StyleSheet.create({
     }),
   },
   langText: {
-    fontSize: moderateScale(12),
     fontWeight: '700',
-    color: '#d60407',
     textTransform: 'uppercase',
   },
   notificationDot: {
@@ -554,10 +590,6 @@ const styles = StyleSheet.create({
     marginBottom: verticalScale(16),
   },
   filterButton: {
-    width: moderateScale(56),
-    height: moderateScale(56),
-    borderRadius: moderateScale(28),
-    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({
@@ -616,13 +648,8 @@ const styles = StyleSheet.create({
   },
   centralButtonContainer: {
     alignItems: 'center',
-    marginTop: -verticalScale(40),
   },
   centralButton: {
-    width: moderateScale(72),
-    height: moderateScale(72),
-    borderRadius: moderateScale(36),
-    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 4,

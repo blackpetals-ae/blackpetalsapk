@@ -29,6 +29,7 @@ import {
 import { useWishlist } from '../lib/wishlist';
 import { useCart } from '../lib/cart';
 import { useAppConfig } from '../lib/appConfigContext';
+import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
 import { NO_FILTERS, applyFilters, countFilters, searchProducts } from '../lib/search';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
@@ -86,6 +87,8 @@ export default function CategoryScreen() {
   const [tabs, setTabs] = useState<{ id: string; name: string }[]>([{ id: 'all', name: 'All' }]);
   const { config, refreshCount } = useAppConfig();
   const { categoryTabs, nameOverrides } = config.collections;
+  const addLook = drawButton(config.buttons.quickAdd);
+  const filterLook = drawButton(config.buttons.listFilter);
   const refreshControl = usePullToRefresh();
   useEffect(() => {
     if (handle) return;
@@ -328,12 +331,24 @@ export default function CategoryScreen() {
                 </TouchableOpacity>
 
                 {/* Add to Cart Button */}
-                <TouchableOpacity style={styles.addToCartButton} onPress={() => handleQuickAdd(product)}>
-                  <MaterialIcons name="add" size={moderateScale(24)} color="#FFFFFF" />
+                <TouchableOpacity
+                  style={[
+                    styles.addToCartButton,
+                    {
+                      width: addLook.px(moderateScale(40)),
+                      height: addLook.px(moderateScale(40)),
+                      borderRadius: addLook.radius(moderateScale(20)),
+                      backgroundColor: addLook.fill,
+                    },
+                  ]}
+                  hitSlop={addLook.touch(moderateScale(40))}
+                  onPress={() => handleQuickAdd(product)}
+                >
+                  <MaterialIcons name="add" size={addLook.px(moderateScale(24))} color={addLook.ink} />
                 </TouchableOpacity>
 
                 {/* Product Info */}
-                <View style={styles.productInfo}>
+                <View style={{ paddingRight: addLook.px(moderateScale(40)) + moderateScale(10) }}>
                   <Text style={styles.productName} numberOfLines={2}>{product.name}</Text>
                   <Text style={styles.productPrice}>{formatPrice(product.price, product.currency)}</Text>
                 </View>
@@ -345,11 +360,27 @@ export default function CategoryScreen() {
 
       {/* Floating Filter Button */}
       <TouchableOpacity
-        style={[styles.filterFab, { bottom: insets.bottom + verticalScale(90) }]}
+        style={[
+          styles.filterFab,
+          {
+            bottom: insets.bottom + verticalScale(90),
+            paddingHorizontal: filterLook.px(scale(filterLook.label ? 14 : 11)),
+            paddingVertical: filterLook.px(verticalScale(filterLook.label ? 10 : 11)),
+            borderRadius: filterLook.radius(moderateScale(22)),
+            backgroundColor: filterLook.fill,
+            ...filterLook.shadow,
+          },
+        ]}
+        hitSlop={filterLook.touch(moderateScale(36))}
+        accessibilityLabel={t('Sort and filter')}
         onPress={() => setShowFilters(true)}
       >
-        <MaterialIcons name="tune" size={moderateScale(24)} color="#FFFFFF" />
-        <Text style={styles.filterFabText}>{t('Filter')}{filterCount > 0 ? ` (${filterCount})` : ''}</Text>
+        <MaterialIcons name="tune" size={filterLook.px(moderateScale(filterLook.label ? 18 : 22))} color={filterLook.ink} />
+        {(filterLook.label || filterCount > 0) && (
+          <Text style={[styles.filterFabText, { fontSize: filterLook.px(moderateScale(13)), color: filterLook.ink }]}>
+            {[filterLook.label && t('Filter'), filterCount > 0 && `(${filterCount})`].filter(Boolean).join(' ')}
+          </Text>
+        )}
       </TouchableOpacity>
       <FilterSheet
         visible={showFilters}
@@ -533,10 +564,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: scale(12),
     right: scale(12),
-    width: moderateScale(40),
-    height: moderateScale(40),
-    borderRadius: moderateScale(20),
-    backgroundColor: '#d60407',
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({
@@ -550,9 +577,6 @@ const styles = StyleSheet.create({
         elevation: 6,
       },
     }),
-  },
-  productInfo: {
-    paddingRight: moderateScale(50),
   },
   productName: {
     fontSize: moderateScale(14),
@@ -569,11 +593,7 @@ const styles = StyleSheet.create({
     right: scale(16),
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#d60407',
-    paddingHorizontal: scale(20),
-    paddingVertical: verticalScale(14),
-    borderRadius: moderateScale(28),
-    gap: scale(8),
+    gap: scale(6),
     ...Platform.select({
       ios: {
         shadowColor: '#d60407',
@@ -587,9 +607,7 @@ const styles = StyleSheet.create({
     }),
   },
   filterFabText: {
-    fontSize: moderateScale(16),
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   bottomNav: {
     position: 'absolute',

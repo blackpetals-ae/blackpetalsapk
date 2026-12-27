@@ -27,6 +27,7 @@ import { useCart } from '../lib/cart';
 import { getAddOns, type AddOnDef } from '../lib/addons';
 import { getDeliveryFee } from '../lib/account';
 import { useAppConfig } from '../lib/appConfigContext';
+import { drawButton } from '../lib/buttons';
 import { useLanguage } from '../lib/language';
 import { titleOf } from '../lib/links';
 import { usePullToRefresh } from '../lib/usePullToRefresh';
@@ -88,6 +89,20 @@ export default function ProductDetailsScreen() {
   const { addItem, ensureItem } = useCart();
   const { config, refreshCount } = useAppConfig();
   const settings = config.product;
+  const photoLook = drawButton(config.buttons.photo);
+  const buyLook = drawButton(config.buttons.buy);
+  const photoButton = [
+    styles.glassButton,
+    {
+      width: photoLook.px(moderateScale(40)),
+      height: photoLook.px(moderateScale(40)),
+      borderRadius: photoLook.radius(moderateScale(20)),
+    },
+  ];
+  // Side by side, so the extra touch area must not cover the next button.
+  const photoSlop = Math.min(scale(4), photoLook.touch(moderateScale(40)));
+  const buyShape = { paddingVertical: buyLook.px(verticalScale(16)), borderRadius: buyLook.radius(moderateScale(24)) };
+  const buyTextSize = { fontSize: buyLook.px(moderateScale(14)) };
   const refreshControl = usePullToRefresh(insets.top);
   const { addOnsEnabled, addOnsCollection } = settings;
   const [addOns, setAddOns] = useState<AddOnDef[]>([]);
@@ -247,21 +262,22 @@ export default function ProductDetailsScreen() {
             style={[styles.heroOverlay, { pointerEvents: 'box-none' }]}
           >
             <View style={[styles.topNav, { paddingTop: insets.top + verticalScale(8) }]}>
-              <TouchableOpacity style={styles.glassButton} onPress={handleGoBack}>
-                <MaterialIcons name="arrow-back" size={moderateScale(24)} color="#FFFFFF" />
+              <TouchableOpacity style={photoButton} hitSlop={photoSlop} onPress={handleGoBack}>
+                <MaterialIcons name="arrow-back" size={photoLook.px(moderateScale(24))} color="#FFFFFF" />
               </TouchableOpacity>
               <View style={styles.topNavRight}>
-                <TouchableOpacity style={styles.glassButton} accessibilityLabel={t('Share')} onPress={handleShare}>
-                  <MaterialIcons name="share" size={moderateScale(24)} color="#FFFFFF" />
+                <TouchableOpacity style={photoButton} hitSlop={photoSlop} accessibilityLabel={t('Share')} onPress={handleShare}>
+                  <MaterialIcons name="share" size={photoLook.px(moderateScale(24))} color="#FFFFFF" />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.glassButton}
+                  style={photoButton}
+                  hitSlop={photoSlop}
                   accessibilityLabel={t('Wishlist')}
                   onPress={() => wishlist.toggle(product.id)}
                 >
                   <MaterialIcons
                     name={isFavorite ? 'favorite' : 'favorite-border'}
-                    size={moderateScale(24)}
+                    size={photoLook.px(moderateScale(24))}
                     color={isFavorite ? colors.primary : '#FFFFFF'}
                   />
                 </TouchableOpacity>
@@ -408,12 +424,16 @@ export default function ProductDetailsScreen() {
       {/* Fixed Bottom Action Bar */}
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + verticalScale(16) }]}>
         <View style={styles.bottomBarContent}>
-          <TouchableOpacity style={styles.buyNowButton} disabled={!hasPrice} onPress={handleBuyNow}>
-            <Text style={styles.buyNowText}>{t('Buy Now')}</Text>
+          <TouchableOpacity style={[styles.buyNowButton, buyShape, { borderColor: buyLook.fill }]} disabled={!hasPrice} onPress={handleBuyNow}>
+            <Text style={[styles.buyNowText, buyTextSize, { color: buyLook.fill }]} numberOfLines={1} adjustsFontSizeToFit>{t('Buy Now')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.addToCartButton} disabled={!hasPrice} onPress={handleAddToCart}>
-            <MaterialIcons name="shopping-bag" size={moderateScale(20)} color="#FFFFFF" />
-            <Text style={styles.addToCartText}>{t('Add to Cart')}</Text>
+          <TouchableOpacity
+            style={[styles.addToCartButton, buyShape, { backgroundColor: buyLook.fill, ...buyLook.shadow }]}
+            disabled={!hasPrice}
+            onPress={handleAddToCart}
+          >
+            <MaterialIcons name="shopping-bag" size={buyLook.px(moderateScale(20))} color={buyLook.ink} />
+            <Text style={[styles.addToCartText, buyTextSize, { color: buyLook.ink }]} numberOfLines={1}>{t('Add to Cart')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -466,9 +486,6 @@ const styles = StyleSheet.create({
     gap: scale(8),
   },
   glassButton: {
-    width: moderateScale(40),
-    height: moderateScale(40),
-    borderRadius: moderateScale(20),
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -734,24 +751,16 @@ const styles = StyleSheet.create({
   },
   buyNowButton: {
     flex: 0.4,
-    paddingVertical: verticalScale(16),
-    borderRadius: moderateScale(24),
     borderWidth: 2,
-    borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buyNowText: {
-    fontSize: moderateScale(14),
     fontWeight: '700',
-    color: colors.primary,
   },
   addToCartButton: {
     flex: 1,
     flexDirection: 'row',
-    paddingVertical: verticalScale(16),
-    borderRadius: moderateScale(24),
-    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     gap: scale(8),
@@ -768,8 +777,6 @@ const styles = StyleSheet.create({
     }),
   },
   addToCartText: {
-    fontSize: moderateScale(14),
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });
