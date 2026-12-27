@@ -2,6 +2,7 @@
 // Studio's src/shared/appControls.js. The defaults are what the app shows until
 // something is published there.
 
+import { DEFAULT_ALL_TAB, parseAllTab, type AllTab } from './allTab';
 import { parseButtons, type ButtonLooks } from './buttons';
 import { readColumns } from './columns';
 import { MESSAGE_MAX } from './delivery';
@@ -48,6 +49,7 @@ export type AppControls = {
     occasionGroups: CollectionGroupDef[];
     seasonalGroups: CollectionGroupDef[];
     categoryTabs: string[];
+    allTab: AllTab;
     /** Collection handle -> shorter name. */
     nameOverrides: Record<string, string>;
     /** Collections in a row on each screen that lists them. */
@@ -174,6 +176,7 @@ export const DEFAULT_CONTROLS: AppControls = {
       'sunflower-bouquets', 'tulip-bouquets', 'hydrangea-bouquets',
       'luxury-bouquet', 'balloons', 'plants',
     ],
+    allTab: DEFAULT_ALL_TAB,
     nameOverrides: {
       'ramadan-bouquet': 'Ramadan Collection',
       'eid-al-fitr-collection': 'Eid Al Fitr',
@@ -290,6 +293,7 @@ export function parseControls(saved: Record<string, unknown>): AppControls {
       occasionGroups: groups(collections.occasionGroups, d.collections.occasionGroups),
       seasonalGroups: groups(collections.seasonalGroups, d.collections.seasonalGroups),
       categoryTabs: Array.isArray(collections.categoryTabs) ? strings(collections.categoryTabs) : d.collections.categoryTabs,
+      allTab: parseAllTab(collections.allTab),
       nameOverrides:
         overrides && typeof overrides === 'object'
           ? Object.fromEntries(Object.entries(obj(overrides)).map(([k, v]) => [k, str(v)]).filter(([, v]) => v))
