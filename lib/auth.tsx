@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { getItem, removeItem, setItem } from './storage';
 import { getCustomer, type Customer } from './account';
 import { loginWithShopify, logoutFromShopify, refreshTokens, type Tokens } from './customerAuth';
+import { REVIEW_TOKENS, isReviewCode } from './reviewAccount';
 
 const KEY = 'bp_customer_session';
 
@@ -10,6 +11,8 @@ type AuthValue = {
   token: string | null; // Customer Account API access token
   customer: Customer | null;
   signIn: () => Promise<void>;
+  /** Opens the sample account for Google's reviewers. Throws when the code is wrong. */
+  signInForReview: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   /** A valid access token, renewed first if it has expired. Null when signed out. */
@@ -54,6 +57,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await start(await loginWithShopify());
   }, [start]);
 
+  const signInForReview = useCallback(
+    async (code: string) => {
+      if (!isReviewCode(code)) throw new Error('That code is not right.');
+      await start(REVIEW_TOKENS);
+    },
+    [start],
+  );
+
   const signOut = useCallback(async () => {
     const idToken = tokensRef.current?.idToken ?? '';
     await removeItem(KEY);
@@ -91,8 +102,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [start, validTokens]);
 
   const value = useMemo(
-    () => ({ ready, token: tokens?.accessToken ?? null, customer, signIn, signOut, refresh, getToken }),
-    [ready, tokens, customer, signIn, signOut, refresh, getToken],
+    () => ({ ready, token: tokens?.accessToken ?? null, customer, signIn, signInForReview, signOut, refresh, getToken }),
+    [ready, tokens, customer, signIn, signInForReview, signOut, refresh, getToken],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

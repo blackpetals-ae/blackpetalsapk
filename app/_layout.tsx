@@ -1,11 +1,10 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import * as Updates from 'expo-updates';
 import { useEffect } from 'react';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { CartProvider } from '@/lib/cart';
 import { AuthProvider } from '@/lib/auth';
 import { AppConfigProvider } from '@/lib/appConfigContext';
@@ -18,8 +17,6 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
   // Apply over-the-air updates right away instead of on the next launch.
   useEffect(() => {
     if (__DEV__ || !Updates.isEnabled) return;
@@ -40,7 +37,7 @@ export default function RootLayout() {
     <AuthProvider>
     <CartProvider>
     <WishlistProvider>
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DefaultTheme}>
       <Stack>
         <Stack.Screen name="Splash" options={{ headerShown: false }} />
         <Stack.Screen name="signin" options={{ headerShown: false }} />
@@ -63,7 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
       </Stack>
       <UpdateGate />
-      <StatusBar style="auto" />
+      <StatusBar style="dark" />
     </ThemeProvider>
     </WishlistProvider>
     </CartProvider>

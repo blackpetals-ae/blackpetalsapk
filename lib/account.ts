@@ -3,6 +3,7 @@
 import { shopifyFetch, thumb } from './shopify';
 import { customerQuery } from './customerAuth';
 import type { CartItem } from './cart';
+import { deleteReviewAddress, isReviewToken, reviewCustomer, reviewOrders, saveReviewAddress } from './reviewAccount';
 import { PICKUP_SHOPS, emirateCode, normalizePhone, type DeliveryType } from './delivery';
 
 // ---- Types -----------------------------------------------------------------
@@ -86,6 +87,7 @@ function mapCaAddress(n: any): Address {
 }
 
 export async function getCustomer(token: string): Promise<Customer | null> {
+  if (isReviewToken(token)) return reviewCustomer();
   const data = await customerQuery<any>(
     token,
     `query {
@@ -132,6 +134,7 @@ function throwCaErrors(errors: any[] | undefined) {
 }
 
 export async function saveAddress(token: string, a: Address, makeDefault = true): Promise<string> {
+  if (isReviewToken(token)) return saveReviewAddress(a, makeDefault);
   if (a.id) {
     const d = await customerQuery<any>(
       token,
@@ -161,6 +164,7 @@ export async function saveAddress(token: string, a: Address, makeDefault = true)
 }
 
 export async function deleteAddress(token: string, id: string) {
+  if (isReviewToken(token)) return deleteReviewAddress(id);
   const d = await customerQuery<any>(
     token,
     `mutation($id: ID!) {
@@ -185,6 +189,7 @@ function orderAttributes(o: any): Record<string, string> {
 }
 
 export async function getOrders(token: string): Promise<OrderSummary[]> {
+  if (isReviewToken(token)) return reviewOrders();
   const data = await customerQuery<any>(
     token,
     `query {
