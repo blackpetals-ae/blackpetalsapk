@@ -31,9 +31,10 @@ jobs:
 
       - run: npm ci
 
-      # Without these the app closes at start, or nobody can sign in.
+      # Without these the app closes at start, or nobody can sign in. There is one live shop, so
+      # both profiles read the same settings, kept in Expo's "preview" environment (see eas.json).
       - name: Check the app's settings exist in Expo
-        run: eas env:exec "$PROFILE" 'node scripts/check-env.js' --non-interactive
+        run: eas env:exec preview 'node scripts/check-env.js' --non-interactive
 
       # Waits for the build, so a failure shows here. The log ends with the download link.
       - name: Build
