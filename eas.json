@@ -22,7 +22,7 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "environment": "production",
+      "environment": "preview",
       "channel": "production"
     }
   },

@@ -16,6 +16,9 @@ const primary = '#d60407';
 const text = '#1c0d15';
 const muted = '#6b7280';
 
+// The update log and update number are for testing, so customers' installs don't show them.
+const isStoreBuild = Updates.channel === 'production';
+
 const Row = ({ icon, label, onPress, value }: { icon: any; label: string; onPress: () => void; value?: string }) => {
   const { t } = useLanguage();
   return (
@@ -158,7 +161,9 @@ export default function ProfileScreen() {
 
         <Text style={styles.section}>{t('About')}</Text>
         <View style={styles.card}>
-          <Row icon="history" label="Update log" value={`v${APP_VERSION}`} onPress={() => router.push('/updatelog')} />
+          {!isStoreBuild && (
+            <Row icon="history" label="Update log" value={`v${APP_VERSION}`} onPress={() => router.push('/updatelog')} />
+          )}
           {!!support.privacyUrl && (
             <Row icon="policy" label={support.termsUrl ? 'Privacy policy' : 'Terms & privacy'} onPress={() => openUrl(support.privacyUrl)} />
           )}
@@ -166,7 +171,8 @@ export default function ProfileScreen() {
           <Row icon="delete-outline" label="Delete my account" onPress={() => openUrl(DELETE_ACCOUNT_URL)} />
         </View>
         <Text style={styles.build}>
-          {t('Version')} {APP_VERSION} · {Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}
+          {t('Version')} {APP_VERSION}
+          {!isStoreBuild && ` · ${Updates.updateId ? `update ${Updates.updateId.slice(0, 8)}` : 'embedded build'}`}
         </Text>
 
         {customer && (

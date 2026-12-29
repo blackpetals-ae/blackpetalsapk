@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,17 +14,19 @@ const primary = '#d60407';
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useLanguage();
-  const { signIn } = useAuth();
+  const { signIn, signInForReview } = useAuth();
   const { brand } = useAppConfig().config;
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const [code, setCode] = useState('');
 
-  const handleContinue = async () => {
+  const handleContinue = async (enter: () => Promise<void>) => {
     setBusy(true);
     setError('');
     try {
-      await signIn();
+      await enter();
       router.replace((next as any) || '/(tabs)');
     } catch (e: any) {
       if (e.message !== 'cancelled') setError(e.message ?? 'Sign in failed');
@@ -54,7 +56,7 @@ export default function SignInScreen() {
           <Text style={styles.error}>Login isn't configured in this build yet (missing client ID).</Text>
         )}
 
-        <TouchableOpacity style={[styles.btn, busy && { opacity: 0.6 }]} disabled={busy} onPress={handleContinue} activeOpacity={0.9}>
+        <TouchableOpacity style={[styles.btn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => handleContinue(signIn)} activeOpacity={0.9}>
           <LinearGradient colors={['#d60407', '#ef4a4c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.grad}>
             {busy ? (
               <ActivityIndicator color="#fff" />
@@ -66,11 +68,33 @@ export default function SignInScreen() {
             )}
           </LinearGradient>
         </TouchableOpacity>
+
+        {reviewing && (
+          <View style={styles.review}>
+            <TextInput
+              style={styles.reviewInput}
+              placeholder={t('Review code')}
+              placeholderTextColor="#6b6b6b"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              value={code}
+              onChangeText={setCode}
+            />
+            <TouchableOpacity style={styles.reviewButton} disabled={busy} onPress={() => handleContinue(() => signInForReview(code))}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{t('Sign in')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      <TouchableOpacity style={{ alignItems: 'center', padding: 12 }} onPress={() => router.replace('/(tabs)')}>
-        <Text style={{ color: '#6b6b6b' }}>{t('Browse as guest')}</Text>
-      </TouchableOpacity>
+      <View>
+        <TouchableOpacity style={{ alignItems: 'center', padding: 12 }} onPress={() => router.replace('/(tabs)')}>
+          <Text style={{ color: '#6b6b6b' }}>{t('Browse as guest')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={{ alignItems: 'center', padding: 12 }} onPress={() => setReviewing(r => !r)}>
+          <Text style={{ color: '#6b6b6b', fontSize: 12 }}>{t('App reviewer sign-in')}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -86,5 +110,8 @@ const styles = StyleSheet.create({
   error: { color: primary, marginBottom: 12 },
   btn: { borderRadius: 12, overflow: 'hidden' },
   grad: { height: 54, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
+  review: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  reviewInput: { flex: 1, minWidth: 0, height: 48, borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 12, paddingHorizontal: 12, color: '#1d0c15' },
+  reviewButton: { height: 48, paddingHorizontal: 18, borderRadius: 12, backgroundColor: '#1d0c15', alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
 });
